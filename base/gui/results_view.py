@@ -31,6 +31,7 @@ from base.gui import appearance
 MAX_ROWS_SHOWN = 20_000  # the full list is always in the report package
 TABLE_WIDTH = 700
 DETAILS_WIDTH = 300
+ITEM_MAX_WIDTH = 520  # long setting paths get room; beyond this the details panel shows them whole
 COLUMNS = ["Status", "Item", "Message"]
 
 
@@ -106,9 +107,12 @@ class ResultsView(QWidget):
 
     # --- Dynamic rows: factory + populate + clear ---
     def _create_row_items(self, row: dict) -> list[QTableWidgetItem]:
+        # "label" lets an app show its own word (e.g. INFO, RED) while the colour and the
+        # verdict still come from the standard pass / warn / fail status.
         status = str(row.get("status", ""))
+        label = str(row.get("label") or status).upper()
         items = []
-        for value in (status.upper(), str(row.get("item", "")), str(row.get("message", ""))):
+        for value in (label, str(row.get("item", "")), str(row.get("message", ""))):
             item = QTableWidgetItem(value)
             item.setData(Qt.UserRole, row)
             items.append(item)
@@ -123,8 +127,15 @@ class ResultsView(QWidget):
         for i, row in enumerate(shown):
             for col, item in enumerate(self._create_row_items(row)):
                 self.table.setItem(i, col, item)
+        self._fit_item_column()
         extra = f" (showing first {MAX_ROWS_SHOWN})" if len(rows) > MAX_ROWS_SHOWN else ""
         self.count_label.setText(f"{len(rows)} rows{extra}")
+
+    def _fit_item_column(self) -> None:
+        """Widen Item to fit its longest text (up to ITEM_MAX_WIDTH): the item is what people read."""
+        self.table.resizeColumnToContents(1)
+        if self.table.columnWidth(1) > ITEM_MAX_WIDTH:
+            self.table.setColumnWidth(1, ITEM_MAX_WIDTH)
 
     def _clear_table(self) -> None:
         self.table.clearContents()

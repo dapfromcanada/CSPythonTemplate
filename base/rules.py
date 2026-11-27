@@ -149,13 +149,35 @@ def check_shape(data: dict) -> None:
         raise RulesError("These rules don't fit this app: " + "; ".join(problems[:5]))
 
 
+def _named(items) -> dict | None:
+    """A list of rules that each have a "name" -> {name: rule}; anything else -> None."""
+    if isinstance(items, list) and items and all(isinstance(i, dict) and "name" in i for i in items):
+        return {i["name"]: i for i in items}
+    return None
+
+
 def differences(old, new, path: str = "") -> list[Change]:
-    """Every value that differs between two rule sets, marking checks that get less strict."""
+    """Every value that differs between two rule sets, marking checks that get less strict.
+
+    Lists of named rules are compared rule by rule, so "red -> ignore" inside a list is
+    caught. A removed rule counts as less strict: its check no longer happens.
+    """
     changes = []
     if isinstance(old, dict) and isinstance(new, dict):
         for key in old:
             if key in new:
                 changes += differences(old[key], new[key], f"{path}{key}.")
+        return changes
+    old_named, new_named = _named(old), _named(new)
+    if old_named is not None and new_named is not None:
+        for name, rule in old_named.items():
+            if name in new_named:
+                changes += differences(rule, new_named[name], f"{path}{name}.")
+            else:
+                changes.append(Change(f"{path}{name}", rule, None, True))
+        for name, rule in new_named.items():
+            if name not in old_named:
+                changes.append(Change(f"{path}{name}", None, rule, False))
         return changes
     if old != new:
         loosens = (isinstance(old, str) and isinstance(new, str)

@@ -172,3 +172,12 @@ def test_info_json_names_the_rules(tmp_path, demo_folder):
     with zipfile.ZipFile(next(out.glob("*.zip"))) as zf:
         info = json.loads(zf.read("info.json"))
     assert info["rules"].startswith("built-in")
+
+
+def test_loosening_inside_a_list_of_named_rules_is_caught():
+    old = {"s": {"rules": [{"name": "enabled", "match": "*/Enabled", "severity": "red"},
+                           {"name": "units", "match": "*Units", "severity": "red"}]}}
+    new = {"s": {"rules": [{"name": "enabled", "match": "*/Enabled", "severity": "ignore"}]}}
+    changes = {c.path: c for c in rules.differences(old, new)}
+    assert changes["s.rules.enabled.severity"].loosens
+    assert changes["s.rules.units"].loosens  # removed rule = that check no longer happens

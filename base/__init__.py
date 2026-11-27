@@ -3,4 +3,4 @@
 Changes to base/ go back to the base template repo as improvements.
 """
 
-BASE_VERSION = "1.1.1"
+BASE_VERSION = "1.2.0"

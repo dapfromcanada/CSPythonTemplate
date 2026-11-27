@@ -165,6 +165,8 @@ Run a command yourself to check it: `.venv\Scripts\python -m base <command> --<o
 
 - **"Add this file as a test"** → copy it (cleaned) into `samples/<command>/<name>/input/`, ask
   what the right answer is (one question at a time), write `expected.json`, run the tests.
+  Always add "must be refused" examples too (an empty file, the wrong kind of file):
+  `"ok": false` plus `"summary_contains"` in `expected.json` (see `base/selftest.py`).
 - **"Make a report"** → run the check, then `export-report`; tell them where the zip was saved
   (summary.html, problems.xlsx for Excel, problems.csv for programs, info.json).
 - **"Make an icon"** → ask which letters and colour (one question at a time), run make_icon,

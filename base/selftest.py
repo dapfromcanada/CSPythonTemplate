@@ -9,6 +9,9 @@ Used by the test suite (tests/test_samples.py) AND by the packaged app
 
 Paths in "options" are relative to the example folder.
 Only the keys written in expected.json are compared, so extra columns are fine.
+For an input the app must REFUSE (empty file, wrong file type), write
+    {"command", "options", "ok": false, "summary_contains": "empty"}
+and the example passes only if the app says no.
 """
 
 from __future__ import annotations
@@ -53,6 +56,15 @@ def check_example(expected_file: Path) -> ExampleResult:
 
     answer = run(expected["command"], **kwargs)
 
+    if expected.get("ok", True) is False:
+        # A "must be refused" example (empty file, wrong file type...): the app has to say no.
+        # These guard against the worst bug, a wrong GREEN on bad input.
+        if answer["ok"]:
+            return ExampleResult(name, False, f"should have been refused, but gave {answer['status']}")
+        wanted = expected.get("summary_contains", "")
+        if wanted and wanted.lower() not in answer["summary"].lower():
+            return ExampleResult(name, False, f"refused with {answer['summary']!r}, expected it to mention {wanted!r}")
+        return ExampleResult(name, True)
     if not answer["ok"]:
         return ExampleResult(name, False, f"could not run: {answer['summary']}")
     if answer["status"] != expected["status"]:

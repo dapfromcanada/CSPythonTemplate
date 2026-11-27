@@ -80,6 +80,17 @@ def test_results_view_lists_rows(qapp, demo_folder):
     view.close()
 
 
+def test_results_view_shows_label_and_room_for_long_items(qapp):
+    from base.gui.results_view import ResultsView
+
+    long_item = "configurations/LCMSConfiguration/AcquisitionResolution2_mm"
+    view = ResultsView()
+    view.show_answer({"results": [{"status": "pass", "label": "info", "item": long_item, "message": "4 → 5"}]})
+    assert view.table.item(0, 0).text() == "INFO"
+    assert view.table.columnWidth(1) > 250, "the Item column cuts off long setting names"
+    view.close()
+
+
 def test_files_view_shows_folder_then_statuses(qapp, tmp_path):
     """The Explorer-style panel, built on its own so it works whatever panel the app uses."""
     from base.gui.files_view import FilesView, StatusFileModel

@@ -6,4 +6,4 @@ Add an entry here for every change a user can see. Newest first.
 
 ## 0.1.0 — 2026-11-27
 
-- First version, made from the company app template (base 1.1.0).
+- First version, made from the company app template (base 1.1.1).

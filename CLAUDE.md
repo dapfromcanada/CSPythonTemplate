@@ -16,9 +16,14 @@ an empty, missing or unreadable input is an error, never a pass.
 
 If `app/app_info.py` still says `NAME = "CSPythonTemplate"`, this is a new app:
 
+0. **Cut the link to the template first.** This folder was cloned from the template repo,
+   so Git still points at it. Run `git remote remove origin` straight away. An app is
+   **never** pushed to the template repo; it gets its own private repo (see "Save my work" below).
 1. Ask for the app's name (one question). Then update `app/app_info.py`
    (NAME without spaces, DISPLAY_NAME, DESCRIPTION), the `name` in `pyproject.toml`,
-   and the title of `SPEC.md`.
+   and the title of `SPEC.md`. Make its icon from the initials:
+   `.venv\Scripts\python -m base.gui.make_icon --text PC` (2–3 letters; run after step 3).
+   Replace the example commands, samples and `app/rules.yaml` sections as the real ones arrive.
 2. Ask which team they are in (CS or other). Keep that pack in `resources/`.
 3. Run `launch.bat` for them. It keeps everything inside this folder (`.uv`, `.python`, `.venv`). Never ask them to type commands.
 4. Once the app opens, ask: "Want a shortcut on your desktop?" If yes, run
@@ -166,6 +171,11 @@ Run a command yourself to check it: `.venv\Scripts\python -m base <command> --<o
   show them `app/icon.png`.
 - **"That's wrong"** → ask what the right answer is, add it as a test, then fix the code.
 - **"Save my work"** → commit with a plain message and push to GitHub (never real customer files).
+  First check `git remote -v`. If it points at the template (`CSPythonTemplate`), stop: never
+  push there. If there is no remote yet, ask for the link of the app's own
+  private repo (their team lead makes it, named like the app), then `git remote add origin <link>`.
+  If the push is refused with 403, their GitHub account has no access yet: say so in one line,
+  their team lead must add them. Never ask for, store or email a password or key.
 - **"Get this ready for release"** → check SPEC.md Rules and Examples are filled in and agreed,
   all tests pass, no open questions are left unanswered (or list them), then commit, push, and
   tell them to open a ticket asking for review.

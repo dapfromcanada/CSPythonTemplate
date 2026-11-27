@@ -31,7 +31,8 @@ from base import appinfo, storage
 BUILTIN_FILE = Path(__file__).resolve().parents[1] / "app" / "rules.yaml"
 PREFERENCE_KEYS = ("theme", "machine_label", "ticket_url", "detailed_logging")
 # How strict each status word is; used to spot an import that loosens a check.
-STRICTNESS = {"ignore": 0, "pass": 0, "green": 0, "ok": 0, "warn": 1, "yellow": 1, "fail": 2, "red": 2}
+STRICTNESS = {"ignore": 0, "info": 0, "pass": 0, "green": 0, "ok": 0,
+              "warn": 1, "yellow": 1, "fail": 2, "red": 2}
 
 
 class RulesError(ValueError):

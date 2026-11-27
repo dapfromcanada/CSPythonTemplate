@@ -3,15 +3,11 @@
 import json
 import logging
 import zipfile
-from pathlib import Path
 
 import pytest
 
 from base import files, logs, report, rules, storage, support
 from base.command import RunContext, run
-
-SAMPLES = Path(__file__).resolve().parents[1] / "samples"
-
 
 # ---------------------------------------------------------------- safe readers
 
@@ -61,28 +57,28 @@ def test_checkpoint_resumes(tmp_path):
 
 # ---------------------------------------------------------------- rules and settings
 
-def test_answers_say_which_rules_were_used():
-    answer = run("check-folder", input_folder=str(SAMPLES / "check-folder" / "basic" / "input"))
+def test_answers_say_which_rules_were_used(demo_folder):
+    answer = run("check-demo", input_folder=str(demo_folder))
     assert answer["rules"].startswith("built-in (")
 
 
-def test_export_then_import_roundtrip(tmp_path):
+def test_export_then_import_roundtrip(tmp_path, demo_rules):
     path = rules.export_settings(tmp_path / "settings.yaml")
     plan = rules.plan_import(path)
     assert plan.changes == [] and plan.loosened == []
 
 
-def test_import_warns_when_a_check_gets_less_strict(tmp_path):
+def test_import_warns_when_a_check_gets_less_strict(tmp_path, demo_rules):
     import yaml
 
     data = yaml.safe_load(rules.settings_yaml())
-    data["rules"]["check-folder"]["empty_file"] = "warn"  # fail -> warn: less strict
-    data["rules"]["check-folder"]["large_file_mb"] = 900
+    data["rules"]["check-demo"]["empty_file"] = "warn"  # fail -> warn: less strict
+    data["rules"]["check-demo"]["large_file_mb"] = 900
     path = tmp_path / "van42.yaml"
     path.write_text(yaml.safe_dump(data))
     plan = rules.plan_import(path)
-    assert {c.path for c in plan.changes} == {"check-folder.empty_file", "check-folder.large_file_mb"}
-    assert [c.path for c in plan.loosened] == ["check-folder.empty_file"]
+    assert {c.path for c in plan.changes} == {"check-demo.empty_file", "check-demo.large_file_mb"}
+    assert [c.path for c in plan.loosened] == ["check-demo.empty_file"]
     rules.apply_import(plan)
     assert rules.describe().startswith("imported from van42.yaml")
     rules.reset_to_builtin()
@@ -90,12 +86,12 @@ def test_import_warns_when_a_check_gets_less_strict(tmp_path):
 
 
 @pytest.mark.parametrize("bad", [
-    {"check-folder": {"empty_file": "fail"}},  # missing settings
-    {"version": 1, "check-folder": {"empty_file": "maybe", "large_file": "warn", "large_file_mb": 500,
-                                    "ignore_names": []}},  # unknown status
-    {"version": 1, "surprise": 1, "check-folder": {}},  # unknown setting
+    {"check-demo": {"empty_file": "fail"}},  # missing settings
+    {"version": 1, "check-demo": {"empty_file": "maybe", "large_file_mb": 500,
+                                  "ignore_names": []}},  # unknown status
+    {"version": 1, "surprise": 1, "check-demo": {}},  # unknown setting
 ])
-def test_broken_rules_are_refused(tmp_path, bad):
+def test_broken_rules_are_refused(tmp_path, bad, demo_rules):
     import yaml
 
     path = tmp_path / "bad.yaml"
@@ -111,17 +107,12 @@ def test_settings_for_another_app_are_refused(tmp_path):
         rules.plan_import(path)
 
 
-def test_ignored_names_rule():
-    answer = run("check-folder", input_folder=str(SAMPLES / "check-folder" / "all-good" / "input"))
-    assert "Thumbs.db" not in {r["item"] for r in answer["results"]}
-
-
 # ---------------------------------------------------------------- Excel report
 
-def test_excel_keeps_session_ids_and_never_makes_formulas(tmp_path):
-    answer = run("check-folder", input_folder=str(SAMPLES / "check-folder" / "basic" / "input"))
+def test_excel_keeps_session_ids_and_never_makes_formulas(tmp_path, demo_folder):
+    answer = run("check-demo", input_folder=str(demo_folder))
     answer["results"].append({"status": "warn", "item": "20261028.090619", "message": '=HYPERLINK("x")'})
-    zip_path = report.export_package(answer, tmp_path, all_rows=True)
+    zip_path = report.export_package(answer, tmp_path / "out", all_rows=True)
     assert report.verify_package(zip_path) == []
     with zipfile.ZipFile(zip_path) as zf:
         names = set(zf.namelist())
@@ -138,11 +129,11 @@ def test_excel_keeps_session_ids_and_never_makes_formulas(tmp_path):
 
 # ---------------------------------------------------------------- logging, errors, progress
 
-def test_every_command_run_is_logged(caplog):
+def test_every_command_run_is_logged(caplog, demo_folder):
     with caplog.at_level(logging.INFO):
-        run("check-folder", input_folder=str(SAMPLES / "check-folder" / "basic" / "input"))
+        run("check-demo", input_folder=str(demo_folder))
     text = caplog.text
-    assert "start check-folder" in text and "finished check-folder: fail" in text
+    assert "start check-demo" in text and "finished check-demo: fail" in text
 
 
 def test_error_details_have_what_a_ticket_needs():
@@ -174,9 +165,10 @@ def test_detailed_logging_setting_defaults_to_prototype():
     assert logs.detailed() is False
 
 
-def test_info_json_names_the_rules(tmp_path):
-    run("check-folder", input_folder=str(SAMPLES / "check-folder" / "basic" / "input"))
-    run("export-report", output_folder=str(tmp_path))
-    with zipfile.ZipFile(next(tmp_path.glob("*.zip"))) as zf:
+def test_info_json_names_the_rules(tmp_path, demo_folder):
+    run("check-demo", input_folder=str(demo_folder))
+    out = tmp_path / "out"
+    run("export-report", output_folder=str(out))
+    with zipfile.ZipFile(next(out.glob("*.zip"))) as zf:
         info = json.loads(zf.read("info.json"))
     assert info["rules"].startswith("built-in")

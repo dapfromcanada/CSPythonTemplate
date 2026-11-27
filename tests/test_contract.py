@@ -10,7 +10,6 @@ from base.answer import STATUSES
 from base.command import all_commands, is_new_verb, name_problems, run
 
 ANSWER_KEYS = {"ok", "status", "summary", "results", "messages", "app", "inputs", "command", "generated_at"}
-SAMPLE_INPUT = Path(__file__).resolve().parents[1] / "samples" / "check-folder" / "basic" / "input"
 
 
 def test_app_command_names_follow_the_rules():
@@ -46,10 +45,10 @@ def test_config_refuses_passwords():
     assert "db_password" not in storage.load_settings()
 
 
-def test_input_is_never_changed():
-    before = {p: p.stat().st_mtime_ns for p in SAMPLE_INPUT.rglob("*")}
-    run("check-folder", input_folder=str(SAMPLE_INPUT))
-    after = {p: p.stat().st_mtime_ns for p in SAMPLE_INPUT.rglob("*")}
+def test_input_is_never_changed(demo_folder):
+    before = {p: p.stat().st_mtime_ns for p in demo_folder.rglob("*")}
+    run("check-demo", input_folder=str(demo_folder))
+    after = {p: p.stat().st_mtime_ns for p in demo_folder.rglob("*")}
     assert before == after
 
 
@@ -68,10 +67,12 @@ def test_writing_outside_the_output_folder_is_refused(tmp_path):
 def test_report_csv_neutralises_formulas(tmp_path):
     import zipfile
 
-    folder = Path(__file__).resolve().parents[1] / "samples" / "compare-files" / "different"
-    run("compare-files", file_a=str(folder / "a.txt"), file_b=str(folder / "b.txt"))
-    run("export-report", output_folder=str(tmp_path))
-    with zipfile.ZipFile(next(tmp_path.glob("*.zip"))) as zf:
+    (tmp_path / "a.txt").write_text("same\nold\n", encoding="utf-8")
+    (tmp_path / "b.txt").write_text('same\n=HYPERLINK("http://x")\n', encoding="utf-8")
+    run("compare-demo", file_a=str(tmp_path / "a.txt"), file_b=str(tmp_path / "b.txt"))
+    out = tmp_path / "out"
+    run("export-report", output_folder=str(out))
+    with zipfile.ZipFile(next(out.glob("*.zip"))) as zf:
         csv_text = zf.read("problems.csv").decode()
     assert '=HYPERLINK' in csv_text and ",=HYPERLINK" not in csv_text and "'=HYPERLINK" in csv_text
 
@@ -83,15 +84,19 @@ def test_new_dated_folder_never_overwrites(tmp_path):
     assert first.name.endswith("_Boresight")
 
 
-def test_cli_exit_codes(capsys):
+def test_cli_exit_codes(capsys, demo_folder):
     from base.cli import main
 
-    folder = Path(__file__).resolve().parents[1] / "samples"
-    assert main(["check-folder", "--input-folder", str(folder / "check-folder" / "all-good" / "input")]) == 0
-    assert main(["compare-files", "--file-a", str(folder / "compare-files" / "different" / "a.txt"),
-                 "--file-b", str(folder / "compare-files" / "different" / "b.txt")]) == 1
-    assert main(["check-folder", "--input-folder", str(folder / "check-folder" / "basic" / "input")]) == 2
-    assert main(["check-folder", "--input-folder", str(folder / "does-not-exist")]) == 3
+    good = demo_folder / "sub2"
+    good.mkdir()
+    (good / "ok.txt").write_text("x")
+    warn = demo_folder.parent / "warn_only"
+    warn.mkdir()
+    (warn / "warn.txt").write_text("x")
+    assert main(["check-demo", "--input-folder", str(good)]) == 0
+    assert main(["check-demo", "--input-folder", str(warn)]) == 1
+    assert main(["check-demo", "--input-folder", str(demo_folder)]) == 2
+    assert main(["check-demo", "--input-folder", str(demo_folder / "does-not-exist")]) == 3
 
 
 def test_cli_survives_old_windows_console(tmp_path):
@@ -100,11 +105,15 @@ def test_cli_survives_old_windows_console(tmp_path):
     import subprocess
     import sys
 
-    folder = Path(__file__).resolve().parents[1] / "samples" / "compare-files" / "different"
+    (tmp_path / "a.txt").write_text("one\n", encoding="utf-8")
+    (tmp_path / "b.txt").write_text("two\n", encoding="utf-8")
     env = dict(os.environ, PYTHONIOENCODING="cp1252", APPDATA=str(tmp_path), XDG_CONFIG_HOME=str(tmp_path))
+    # The demo commands live in conftest.py, so the child process loads it before running the CLI.
+    script = ("import sys; sys.path[:0] = ['tests', '.']; import conftest; from base.cli import main; "
+              f"sys.exit(main(['compare-demo', '--file-a', r'{tmp_path / 'a.txt'}', "
+              f"'--file-b', r'{tmp_path / 'b.txt'}']))")
     result = subprocess.run(
-        [sys.executable, "-m", "base", "compare-files", "--file-a", str(folder / "a.txt"),
-         "--file-b", str(folder / "b.txt")],
+        [sys.executable, "-c", script],
         cwd=Path(__file__).resolve().parents[1], env=env, capture_output=True,
     )
     assert result.returncode == 1, result.stderr.decode(errors="replace")
@@ -118,10 +127,11 @@ def test_selftest_command_passes(tmp_path):
     assert "PASS" in out.read_text(encoding="utf-8")
 
 
-def test_export_report_makes_a_whole_package(tmp_path):
-    run("check-folder", input_folder=str(SAMPLE_INPUT))
-    answer = run("export-report", output_folder=str(tmp_path), all_rows=True)
+def test_export_report_makes_a_whole_package(tmp_path, demo_folder):
+    run("check-demo", input_folder=str(demo_folder))
+    out = tmp_path / "out"
+    answer = run("export-report", output_folder=str(out), all_rows=True)
     assert answer["ok"], answer["summary"]
-    zips = list(tmp_path.glob("*.zip"))
+    zips = list(out.glob("*.zip"))
     assert len(zips) == 1
     assert report.verify_package(zips[0]) == []

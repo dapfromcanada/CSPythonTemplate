@@ -28,7 +28,7 @@ def test_menu_bar_is_file_settings_help(qapp):
 def test_one_input_row_per_file_option(qapp, monkeypatch):
     from base import appinfo
 
-    monkeypatch.setattr(appinfo, "MAIN_COMMAND", "compare-files")
+    monkeypatch.setattr(appinfo, "MAIN_COMMAND", "compare-demo")
     window = MainWindow()
     assert [r.option.name for r in window.input_rows] == ["file-a", "file-b"]
     window.close()
@@ -61,18 +61,28 @@ def _wait_for(qapp, condition, seconds=5):
     return False
 
 
-def test_results_show_in_window(qapp, tmp_path):
-    (tmp_path / "a.txt").write_text("x")
-    (tmp_path / "empty.txt").write_text("")
+def test_results_show_in_window(qapp, demo_folder):
     window = MainWindow()
-    window.show_answer(run("check-folder", input_folder=str(tmp_path)))
+    window.show_answer(run("check-demo", input_folder=str(demo_folder)))
     assert "PROBLEM FOUND" in window.verdict_label.text()
-    assert window.panel.problems_table.rowCount() == 1  # the Problems list
     window.close()
 
 
+def test_results_view_lists_rows(qapp, demo_folder):
+    """The plain results table (used by apps whose results are not files)."""
+    from base.gui.results_view import ResultsView
+
+    view = ResultsView()
+    view.show_answer(run("check-demo", input_folder=str(demo_folder)))
+    assert view.table.rowCount() == 3
+    view.problems_only_check.setChecked(True)
+    assert view.table.rowCount() == 2  # the warn and the fail
+    view.close()
+
+
 def test_files_view_shows_folder_then_statuses(qapp, tmp_path):
-    from base.gui.files_view import StatusFileModel
+    """The Explorer-style panel, built on its own so it works whatever panel the app uses."""
+    from base.gui.files_view import FilesView, StatusFileModel
 
     tmp_path = tmp_path / "data"  # keep away from the test's own settings folder
     tmp_path.mkdir()
@@ -80,22 +90,23 @@ def test_files_view_shows_folder_then_statuses(qapp, tmp_path):
     (tmp_path / "sub").mkdir()
     (tmp_path / "sub" / "empty.dat").write_text("")
     (tmp_path / "a.txt").write_text("x")
-    window = MainWindow()
-    window.set_input(str(tmp_path))
-    model, view = window.panel.model, window.panel.view
+    panel = FilesView()
+    panel.set_input(str(tmp_path))
+    model, view = panel.model, panel.view
     assert _wait_for(qapp, lambda: model.rowCount(view.rootIndex()) == 2), "folder contents did not load"
 
     def status_of(path):
         return model.data(model.index(str(path)).siblingAtColumn(StatusFileModel.STATUS))
 
     assert status_of(tmp_path / "a.txt") == "–"  # before Run: no status yet
-    window.show_answer(run("check-folder", input_folder=str(tmp_path)))
+    panel.show_answer(run("check-demo", input_folder=str(tmp_path)))
     assert status_of(tmp_path / "a.txt") == "PASS"
     assert status_of(tmp_path / "sub") == "FAIL"  # folder shows the worst inside
-    window.panel.show_folder(tmp_path / "sub")
+    panel.show_folder(tmp_path / "sub")
     assert _wait_for(qapp, lambda: model.rowCount(view.rootIndex()) == 1)
     assert status_of(tmp_path / "sub" / "empty.dat") == "FAIL"
-    window.close()
+    assert panel.problems_table.rowCount() == 1  # the Problems list
+    panel.close()
 
 
 def test_help_page_exists():

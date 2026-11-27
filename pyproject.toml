@@ -1,0 +1,48 @@
+[project]
+name = "cspythontemplate"
+# The ONE version number is in app/app_info.py. Keep this the same (a test checks)
+# and add a CHANGELOG.md entry for every change a user can see.
+version = "0.1.0"
+description = "CS Python Template (company app base)"
+# Each app can pin its own Python (e.g. "==3.12.*" when a hardware SDK needs it).
+requires-python = ">=3.12,<3.13"
+# Approved packages only. Adding one? Note it in SPEC.md Decisions so it is
+# reviewed at release.
+dependencies = [
+    # Slim Qt: windows, widgets, tables, dialogs, drawing, images.
+    # An app that needs Qt Charts, web views, multimedia, 3D or serial port adds
+    # "PySide6-Addons" (same version) and notes it in SPEC.md Decisions.
+    "PySide6-Essentials>=6.7",
+    "PyYAML>=6",       # rules and settings files people can read (base/rules.py, base/files.py)
+    "openpyxl>=3.1",   # Excel reports that keep IDs like 20261028.090619 exact (base/report.py)
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "pyinstaller>=6.10",  # only used by build.bat for the release build
+]
+
+[tool.uv]
+package = false
+# Hardware SDK wheels that are not on PyPI go in vendor/wheels (see the README there).
+find-links = ["vendor/wheels"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+extend-exclude = [".python", ".uv", "build", "dist", "vendor"]
+
+[tool.ruff.lint]
+# D100/D101/D103/D104: every module, class, function and package says what it does.
+# Comments inside explain WHY (a rule, a safety reason, a past bug), not what.
+select = ["E", "F", "W", "I", "B", "UP", "D100", "D101", "D103", "D104"]
+ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"base/report.py" = ["E501"]  # the HTML report template has long lines
+"tests/*" = ["D"]

@@ -1,0 +1,10 @@
+{
+  "about": "One changed setting and one extra line (which looks like a spreadsheet formula, to test reports neutralise it).",
+  "command": "compare-files",
+  "options": {"file-a": "a.txt", "file-b": "b.txt"},
+  "status": "warn",
+  "results": [
+    {"item": "line 1", "status": "warn"},
+    {"item": "line 4", "status": "warn"}
+  ]
+}

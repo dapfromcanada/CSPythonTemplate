@@ -1,0 +1,7 @@
+{
+  "about": "Two identical files. They match.",
+  "command": "compare-files",
+  "options": {"file-a": "a.txt", "file-b": "b.txt"},
+  "status": "pass",
+  "results": []
+}

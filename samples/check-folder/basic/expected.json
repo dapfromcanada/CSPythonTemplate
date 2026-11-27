@@ -1,0 +1,10 @@
+{
+  "about": "One normal file and one empty file. The empty file must fail.",
+  "command": "check-folder",
+  "options": {"input-folder": "input"},
+  "status": "fail",
+  "results": [
+    {"item": "a.txt", "status": "pass"},
+    {"item": "sub/empty.dat", "status": "fail"}
+  ]
+}

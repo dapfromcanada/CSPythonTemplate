@@ -1,0 +1,154 @@
+"""Quick check that the window builds and the base shell behaves (no screen needed)."""
+
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pytest  # noqa: E402
+
+QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+
+from base.command import run  # noqa: E402
+from base.gui import appearance  # noqa: E402
+from base.gui.shell import APP_HELP, BUILD_HELP, MainWindow  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+def test_menu_bar_is_file_settings_help(qapp):
+    window = MainWindow()
+    names = [a.text().replace("&", "") for a in window.menuBar().actions()]
+    assert names == ["File", "Settings", "Help"]
+    window.close()
+
+
+def test_one_input_row_per_file_option(qapp, monkeypatch):
+    from base import appinfo
+
+    monkeypatch.setattr(appinfo, "MAIN_COMMAND", "compare-files")
+    window = MainWindow()
+    assert [r.option.name for r in window.input_rows] == ["file-a", "file-b"]
+    window.close()
+
+
+def test_light_and_dark_switch(qapp):
+    from PySide6.QtGui import QPalette
+
+    window = MainWindow()
+    for mode in ("dark", "light", "system"):
+        window.change_theme(mode)
+        assert appearance.current_mode() == mode
+        background = qapp.palette().color(QPalette.Window).lightness()
+        if mode == "light":
+            assert background > 200, "Light mode must look light even when Windows is dark"
+        if mode == "dark":
+            assert background < 80, "Dark mode must look dark"
+    window.close()
+
+
+def _wait_for(qapp, condition, seconds=5):
+    import time
+
+    end = time.time() + seconds
+    while time.time() < end:
+        qapp.processEvents()
+        if condition():
+            return True
+        time.sleep(0.02)
+    return False
+
+
+def test_results_show_in_window(qapp, tmp_path):
+    (tmp_path / "a.txt").write_text("x")
+    (tmp_path / "empty.txt").write_text("")
+    window = MainWindow()
+    window.show_answer(run("check-folder", input_folder=str(tmp_path)))
+    assert "PROBLEM FOUND" in window.verdict_label.text()
+    assert window.panel.problems_table.rowCount() == 1  # the Problems list
+    window.close()
+
+
+def test_files_view_shows_folder_then_statuses(qapp, tmp_path):
+    from base.gui.files_view import StatusFileModel
+
+    tmp_path = tmp_path / "data"  # keep away from the test's own settings folder
+    tmp_path.mkdir()
+
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "empty.dat").write_text("")
+    (tmp_path / "a.txt").write_text("x")
+    window = MainWindow()
+    window.set_input(str(tmp_path))
+    model, view = window.panel.model, window.panel.view
+    assert _wait_for(qapp, lambda: model.rowCount(view.rootIndex()) == 2), "folder contents did not load"
+
+    def status_of(path):
+        return model.data(model.index(str(path)).siblingAtColumn(StatusFileModel.STATUS))
+
+    assert status_of(tmp_path / "a.txt") == "–"  # before Run: no status yet
+    window.show_answer(run("check-folder", input_folder=str(tmp_path)))
+    assert status_of(tmp_path / "a.txt") == "PASS"
+    assert status_of(tmp_path / "sub") == "FAIL"  # folder shows the worst inside
+    window.panel.show_folder(tmp_path / "sub")
+    assert _wait_for(qapp, lambda: model.rowCount(view.rootIndex()) == 1)
+    assert status_of(tmp_path / "sub" / "empty.dat") == "FAIL"
+    window.close()
+
+
+def test_help_page_exists():
+    assert APP_HELP.exists() or BUILD_HELP.exists()
+
+
+def test_help_opens_in_its_own_window(qapp):
+    window = MainWindow()
+    window.open_help("safety")
+    help_window = window._help_window
+    assert help_window.isVisible() and not help_window.isModal()
+    assert "How to build" in help_window.view.toPlainText()
+    window.change_theme("dark")  # help redraws with dark colours
+    assert "How to build" in help_window.view.toPlainText()
+    help_window.close()
+    window.close()
+
+
+def test_status_bar_shows_step_progress_and_stall(qapp):
+    import time
+
+    window = MainWindow()
+    now = time.monotonic()
+    window._run = {"started": now - 130, "last_update": now, "done": 12_400, "total": 80_000,
+                   "item": "img_12400.jpg", "step": "Checking images"}
+    window._on_tick_timer_timeout()
+    assert "12,400 of 80,000" in window.step_label.text() and "img_12400.jpg" in window.step_label.text()
+    assert "2:10" in window.elapsed_label.text() and "left" in window.elapsed_label.text()
+    window._run["last_update"] = now - 45
+    window._on_tick_timer_timeout()
+    assert "Still working — no update for 45 s" in window.step_label.text()
+    window.close()
+
+
+def test_error_dialog_copies_everything(qapp):
+    from base.gui.error_dialog import ErrorDialog
+
+    dialog = ErrorDialog("Report not saved", "Drive E: is full", "details here", "export-report")
+    dialog._on_copy_button_clicked()
+    copied = qapp.clipboard().text()
+    assert "Drive E: is full" in copied and "export-report" in copied and "Log:" in copied
+    dialog.close()
+
+
+def test_settings_menu_has_export_import_reset(qapp):
+    window = MainWindow()
+    names = [a.text() for a in window.settings_menu.actions()]
+    for wanted in ("Export settings...", "Import settings...", "Reset rules to built-in"):
+        assert wanted in names
+    window.close()
+
+
+def test_window_has_the_app_icon(qapp):
+    window = MainWindow()
+    assert not window.windowIcon().isNull()
+    window.close()

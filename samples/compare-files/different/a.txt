@@ -1,0 +1,3 @@
+camera_exposure=12
+dmi_scale=1.0021
+laser_rate=500

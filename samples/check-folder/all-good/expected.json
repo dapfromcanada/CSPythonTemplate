@@ -1,0 +1,10 @@
+{
+  "about": "Two files with data. Everything passes.",
+  "command": "check-folder",
+  "options": {"input-folder": "input"},
+  "status": "pass",
+  "results": [
+    {"item": "one.txt", "status": "pass"},
+    {"item": "two.txt", "status": "pass"}
+  ]
+}

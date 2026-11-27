@@ -1,0 +1,15 @@
+# Built-in rules for this app. They decide pass / warn / fail, so:
+#   - the domain expert sets them (Claude asks, one question at a time),
+#   - they are in Git and reviewed at release,
+#   - the sample tests check them.
+# Statuses: pass, warn, fail, ignore. A change that makes a check less strict
+# is flagged when someone imports settings.
+version: 1
+
+check-folder:
+  empty_file: fail          # a file with no data in it
+  large_file: warn          # a file bigger than large_file_mb
+  large_file_mb: 500
+  ignore_names:             # system files that are never a problem
+    - Thumbs.db
+    - desktop.ini

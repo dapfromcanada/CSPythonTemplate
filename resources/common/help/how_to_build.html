@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>How to build this app with Claude</title>
+<style>
+ body { font-family: Segoe UI, Arial, sans-serif; max-width: 820px; margin: 28px auto; padding: 0 18px; color: #222; line-height: 1.5; }
+ h1 { color: #1f4e79; font-size: 26px; }
+ h2 { color: #1f4e79; font-size: 19px; margin-top: 30px; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
+ .say { background: #eef4fa; border-left: 4px solid #1f4e79; padding: 6px 12px; margin: 6px 0; font-style: italic; }
+ .rule { background: #fff4e5; border-left: 4px solid #b26a00; padding: 6px 12px; margin: 6px 0; }
+ table { border-collapse: collapse; width: 100%; }
+ td, th { border-bottom: 1px solid #ddd; padding: 6px 8px; text-align: left; vertical-align: top; }
+ .small { color: #666; font-size: 14px; }
+ @media (prefers-color-scheme: dark) {
+  body { background: #202124; color: #e8eaed; }
+  h1, h2 { color: #8ab4f8; }
+  h2, td, th { border-color: #3c4043; }
+  .say { background: #263445; border-left-color: #8ab4f8; }
+  .rule { background: #3a2f1c; border-left-color: #fdd663; }
+  .small { color: #9aa0a6; }
+ }
+</style></head><body>
+
+<h1>How to build this app with Claude</h1>
+<p>You know the work. Claude knows the code. Together you build the tool you need.
+You never have to understand the technical parts, but you can always ask.</p>
+
+<h2 id="start">Getting started</h2>
+<ol>
+ <li>Double-click <b>launch.bat</b> (or your desktop shortcut). The first time, it sets everything up.</li>
+ <li>Open Claude Code in this app's folder.</li>
+ <li>Tell Claude, in your own words, what you need the tool to do.</li>
+</ol>
+<p>Claude will ask you questions <b>one at a time</b>. If a question is not clear, pick
+<b>"I'm not sure, let's chat."</b> That is always fine.</p>
+
+<h2 id="say">What to say to Claude</h2>
+<div class="say">"Add this file as a test."</div>
+<p class="small">Give Claude a sample file and tell it the right answer. It keeps it as a test so the app never forgets.</p>
+<div class="say">"That's wrong. It should say …"</div>
+<p class="small">Claude turns it into a test, then fixes the app.</p>
+<div class="say">"Make a report."</div>
+<p class="small">Claude saves a report next to your data and tells you where.</p>
+<div class="say">"Save my work."</div>
+<p class="small">Claude saves your app to GitHub so nothing is lost.</p>
+<div class="say">"Get this ready for release."</div>
+<p class="small">Claude checks the app is complete and tells you how to ask for review.</p>
+
+<h2 id="trouble">If something goes wrong</h2>
+<p>The <b>bottom line of the window</b> shows what the app is doing while it works: the step,
+how far along it is, and a clock. If the clock moves, the app is working. If a step takes
+long, it says <i>"Still working — no update for 45 s"</i> so you know it hasn't frozen.</p>
+<p>Every error window has a <b>Copy details</b> button. Paste that into Claude, or into a ticket.</p>
+<p><b>Help &gt; Get help</b> saves your recent logs and settings to the Desktop in one zip,
+ready to attach to a ticket.</p>
+
+<h2 id="prototype">What PROTOTYPE means</h2>
+<p>Your app shows <b>PROTOTYPE</b> until a programmer reviews it. A prototype runs only on your own
+computer. When it is ready, you open a ticket, a programmer checks it, and it is released to
+everyone who needs it, including customers. After release you can keep improving it.</p>
+
+<h2 id="safety">Safety rules, in plain words</h2>
+<div class="rule"><b>Back up your data first</b> before testing on real files.</div>
+<div class="rule"><b>Your data is never changed.</b> The app only reads it. Results go in a folder
+called <code>_AppName</code> next to your data.</div>
+<div class="rule"><b>No passwords in the app or GitHub.</b> If something needs a login, tell Claude and it will handle it safely.</div>
+<div class="rule"><b>No real customer files in GitHub.</b> Only cleaned sample files.</div>
+
+<h2 id="handoff">Handing it off</h2>
+<p>When you are happy with your app, say <span class="say">"Get this ready for release."</span>
+Then open a ticket asking for review. A programmer will look at it each week and may call you
+with questions. That's normal and welcome.</p>
+
+<h2 id="under-the-hood">What's under the hood (optional)</h2>
+<p class="small">For the curious. You don't need any of this.</p>
+<table>
+ <tr><td><b>Python</b></td><td>The programming language the app is written in.</td></tr>
+ <tr><td><b>uv</b></td><td>A tool that downloads the right Python and packages for this app only. It doesn't touch anything else on your computer.</td></tr>
+ <tr><td><b>PySide</b></td><td>Draws the window, buttons and tables.</td></tr>
+ <tr><td><b>Git / GitHub</b></td><td>Keeps every version of your app, so nothing is ever lost.</td></tr>
+ <tr><td><b>SPEC.md</b></td><td>Claude's notes about your app: the rules, examples and decisions.</td></tr>
+ <tr><td><b>samples/</b></td><td>Your test files and their right answers.</td></tr>
+</table>
+</body></html>

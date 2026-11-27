@@ -1,0 +1,31 @@
+# Python and tools
+.venv/
+.python/
+.uv/
+__pycache__/
+*.pyc
+.pytest_cache/
+uv.lock.bak
+
+# Never commit private settings, passwords, tokens or keys
+settings.local.json
+*.env
+.env
+secrets*
+
+# Release builds
+build/
+dist/
+
+# Hardware SDK wheels (licensed, large) - only the README is committed
+vendor/wheels/*.whl
+
+# Results and logs never go in Git (they can hold customer data)
+_*/
+*.zip
+*.jsonl
+logs/
+output/
+
+# Real customer files stay out of the repo; only cleaned samples/ go in
+customer_data/

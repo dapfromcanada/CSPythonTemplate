@@ -1,0 +1,4 @@
+camera_exposure=14
+dmi_scale=1.0021
+laser_rate=500
+=HYPERLINK("x")

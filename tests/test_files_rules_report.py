@@ -138,3 +138,53 @@ def test_info_json_names_the_rules(tmp_path, demo_folder):
     with zipfile.ZipFile(next(out.glob("*.zip"))) as zf:
         info = json.loads(zf.read("info.json"))
     assert info["rules"].startswith("app/rules.yaml (")
+
+
+# ---------------------------------------------------------------- settings in the report
+
+def _settings_command():
+    from base.answer import make_answer
+    from base.command import Option, all_commands, command
+
+    if "check-settings-demo" not in all_commands():
+        @command(
+            "check-settings-demo",
+            "Test-only: a check with a run choice.",
+            options=[
+                Option("input-folder", "Folder", kind="folder"),
+                Option("tolerance-mm", "Allowed difference", kind="number", required=False, default=2.5),
+                Option("strict", "Strict mode", kind="flag", required=False, default=False),
+            ],
+        )
+        def check_settings_demo(input_folder: str, tolerance_mm: float = 2.5, strict: bool = False) -> dict:
+            """Always passes; only here so the settings snapshot can be tested."""
+            return make_answer("pass", "ok", [{"status": "pass", "item": "x", "message": "ok"}],
+                               inputs=[input_folder])
+
+
+def test_answer_records_the_rules_and_choices_used(demo_rules, demo_folder):
+    run("check-demo", input_folder=str(demo_folder))
+    answer = run("check-demo", input_folder=str(demo_folder))
+    assert answer["settings"]["rules"] == {
+        "check-demo": {"empty_file": "fail", "large_file_mb": 500, "ignore_names": ["Thumbs.db"]}
+    }
+    _settings_command()
+    answer = run("check-settings-demo", input_folder=str(demo_folder), strict=True)
+    assert answer["settings"]["choices"] == {"tolerance-mm": 2.5, "strict": True}
+
+
+def test_report_shows_the_settings_from_the_run_not_from_now(demo_rules, demo_folder, tmp_path):
+    answer = run("check-demo", input_folder=str(demo_folder))
+    demo_rules.write_text("check-demo:\n  large_file_mb: 9999\n", encoding="utf-8")  # edited after the run
+    folder, _zip = report.export_package(answer, tmp_path / "out")
+    page = (folder / "summary.html").read_text(encoding="utf-8")
+    assert "Settings used" in page and "large_file_mb" in page and ">500<" in page
+    assert "9999" not in page
+    info = json.loads((folder / "info.json").read_text(encoding="utf-8"))
+    assert info["settings"]["rules"]["check-demo"]["large_file_mb"] == 500
+    from openpyxl import load_workbook
+
+    wb = load_workbook(folder / "problems.xlsx")
+    assert "Settings used" in wb.sheetnames
+    values = [c.value for row in wb["Settings used"].iter_rows() for c in row]
+    assert "check-demo › large_file_mb" in values and "500" in values

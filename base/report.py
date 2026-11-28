@@ -5,11 +5,11 @@ Each report is a plain folder (open it straight away) plus a zip of that folder
 
     <App>_<machine>_<YYYY-MM-DD_HHMMSS>/       the report the app and people open
     <App>_<machine>_<YYYY-MM-DD_HHMMSS>.zip    the same files, for sending
-      summary.html   people: big verdict, What to do, problems table, footer
+      summary.html   people: big verdict, What to do, problems table, settings used, footer
       problems.xlsx  always: only rows with a problem, for people (Excel keeps IDs like
                      20261028.090619 exactly, because every text cell is written as text)
       problems.csv   always: the same rows, exact raw values, for programs and Claude
-      info.json      app, version, machine, inputs, time, column notes, checksums
+      info.json      app, version, machine, inputs, time, settings used, column notes, checksums
       all_rows.xlsx / all_rows.csv   only when asked for
 
 CSV rules: header row, no comment lines on top, units in column names,
@@ -60,7 +60,7 @@ def _sort_worst_first(rows: list[dict]) -> list[dict]:
     return sorted(rows, key=lambda r: order.get(r.get("status"), 3))
 
 
-def _xlsx_bytes(rows: list[dict]) -> bytes:
+def _xlsx_bytes(rows: list[dict], settings: list[tuple[str, str, object]] | None = None) -> bytes:
     """Excel version of the rows. Text stays text (no formulas, no number guessing);
     real numbers stay numbers. Status cells are coloured."""
     from openpyxl import Workbook
@@ -95,9 +95,41 @@ def _xlsx_bytes(rows: list[dict]) -> bytes:
         width = max([len(str(key))] + [len(str(row.get(key, ""))) for row in rows[:1000]])
         ws.column_dimensions[ws.cell(row=1, column=c).column_letter].width = min(max(width + 2, 8), 80)
     ws.freeze_panes = "A2"
+    if settings:
+        sheet = wb.create_sheet("Settings used")
+        sheet.append(["Type", "Setting", "Value"])
+        for cell in sheet[1]:
+            cell.font = Font(bold=True)
+        for kind, name, value in settings:
+            sheet.append([kind, str(name), ""])
+            cell = sheet.cell(row=sheet.max_row, column=3)
+            cell.value = "" if value is None else str(value)
+            cell.data_type = "s"  # text, never a formula
+        for letter, width in (("A", 10), ("B", 40), ("C", 40)):
+            sheet.column_dimensions[letter].width = width
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
+
+
+def _flatten(data: object, prefix: str = "") -> list[tuple[str, object]]:
+    """{"check": {"max_mb": 5}} -> [("check › max_mb", 5)] for a two-column table."""
+    if isinstance(data, dict) and data:
+        rows = []
+        for key, value in data.items():
+            rows += _flatten(value, f"{prefix} › {key}" if prefix else str(key))
+        return rows
+    if isinstance(data, list):
+        return [(prefix, ", ".join(str(v) for v in data))]
+    return [(prefix, "" if data is None else data)]
+
+
+def settings_rows(answer: dict) -> list[tuple[str, str, object]]:
+    """(kind, setting, value) for every setting the check used."""
+    settings = answer.get("settings") or {}
+    rows = [("Choice", k, v) for k, v in _flatten(settings.get("choices") or {}) if k]
+    rows += [("Rule", k, v) for k, v in _flatten(settings.get("rules") or {}) if k]
+    return rows
 
 
 def summary_html(answer: dict) -> str:
@@ -119,6 +151,15 @@ def summary_html(answer: dict) -> str:
         f"<p class='note'>Showing the first {MAX_HTML_ROWS} of {len(problems)} problems. "
         f"All of them are in problems.csv.</p>"
         if len(problems) > MAX_HTML_ROWS
+        else ""
+    )
+    used = "".join(
+        f"<tr><td>{html.escape(kind)}</td><td>{html.escape(str(name))}</td><td>{html.escape(str(value))}</td></tr>"
+        for kind, name, value in settings_rows(answer)
+    )
+    settings_block = (
+        "<h2>Settings used</h2><table><tr><th>Type</th><th>Setting</th><th>Value</th></tr>" + used + "</table>"
+        if used
         else ""
     )
     app = answer.get("app", {})
@@ -146,6 +187,7 @@ def summary_html(answer: dict) -> str:
 <h2>Problems</h2>
 {"<table><tr><th>Status</th><th>Item</th><th>Message</th></tr>" + rows + "</table>" if rows else "<p>No problems found.</p>"}
 {more}
+{settings_block}
 <footer>{html.escape(app.get("name", ""))} {html.escape(app.get("version", ""))}
  (base {html.escape(app.get("base_version", ""))}) · command {html.escape(answer.get("command", ""))}
  · input {inputs} · rules {html.escape(answer.get("rules", "") or "none")}
@@ -187,11 +229,11 @@ def export_package(
     problems = [r for r in results if r.get("status") != "pass"]
     files: dict[str, str | bytes] = {
         "summary.html": summary_html(answer),
-        "problems.xlsx": _xlsx_bytes(problems),
+        "problems.xlsx": _xlsx_bytes(problems, settings_rows(answer)),
         "problems.csv": _csv_text(problems),
     }
     if all_rows:
-        files["all_rows.xlsx"] = _xlsx_bytes(results)
+        files["all_rows.xlsx"] = _xlsx_bytes(results, settings_rows(answer))
         files["all_rows.csv"] = _csv_text(results)
 
     def _bytes(content: str | bytes) -> bytes:
@@ -203,6 +245,7 @@ def export_package(
         "status": answer.get("status", ""),
         "summary": answer.get("summary", ""),
         "rules": answer.get("rules", ""),
+        "settings": answer.get("settings", {}),
         "machine": machine,
         "inputs": answer.get("inputs", []),
         "generated_at": answer.get("generated_at", ""),

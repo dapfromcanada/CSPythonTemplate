@@ -214,6 +214,9 @@ Run a command yourself to check it: `.venv\Scripts\python -m base <command> --<o
 - **"Make a report"** → run the check, then `export-report`. It saves a plain report folder
   (summary.html, problems.xlsx for Excel, problems.csv for programs, info.json) and a zip of it
   for sharing. Open and read the folder, never the zip. Tell them where both are.
+  Every report lists the settings the check used (its rules and run choices), taken when the
+  check ran. So put every pass / warn / fail value in `app/rules.yaml` and every user choice
+  in a command option; a value hidden in the code won't show up in the report.
 - **"Zip all my reports"** → `zip-reports`: one zip of every report folder, for upload.
   The report folders stay as they are.
 - **"Make an icon"** → ask which letters and colour (one question at a time), then run

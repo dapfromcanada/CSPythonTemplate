@@ -199,6 +199,37 @@ def load_all() -> None:
     import base.base_commands  # noqa: F401
 
 
+def _plain(value: object) -> object:
+    """Keep JSON-friendly values as they are; anything else (a Path) as text."""
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    if isinstance(value, (list, tuple)):
+        return [_plain(v) for v in value]
+    if isinstance(value, dict):
+        return {str(k): _plain(v) for k, v in value.items()}
+    return str(value)
+
+
+def settings_snapshot(cmd: Command, kwargs: dict) -> dict:
+    """The settings a run uses, taken BEFORE it starts, so a report always shows what the
+    check really used, even if someone edits the rules afterwards.
+
+    rules:   the command's own section of app/rules.yaml (the whole file if it has no
+             section of its own; empty if the app has no rules yet)
+    choices: every option that is not an input file or folder, with the value used
+    """
+    try:
+        from base import rules
+
+        data = rules.builtin()
+        section = data.get(cmd.name)
+        used = {cmd.name: section} if isinstance(section, dict) else data
+    except Exception as exc:  # a rules problem must never stop the run itself
+        used = {"problem": f"could not read the rules: {exc}"}
+    choices = {o.name: kwargs.get(o.dest, o.default) for o in cmd.options if not o.is_input}
+    return {"rules": _plain(used), "choices": _plain(choices)}
+
+
 def run(name: str, ctx: RunContext | None = None, **kwargs) -> dict:
     """Run a command by name and always return an answer, never raise.
 
@@ -215,6 +246,7 @@ def run(name: str, ctx: RunContext | None = None, **kwargs) -> dict:
     shown = {k: v for k, v in kwargs.items() if k != "ctx"}
     log.info("start %s %s", name, shown)
     started = time.monotonic()
+    settings = settings_snapshot(cmd, kwargs)
     try:
         if "ctx" in inspect.signature(cmd.func).parameters:
             kwargs["ctx"] = ctx or RunContext()
@@ -223,6 +255,8 @@ def run(name: str, ctx: RunContext | None = None, **kwargs) -> dict:
         log.error("command %s failed after %.1f s: %s", name, time.monotonic() - started, traceback.format_exc())
         return error_answer(f"{name} stopped with an error: {exc}", inputs)
     answer["command"] = name
+    if answer.get("ok"):
+        answer["settings"] = settings
     problems = sum(1 for r in answer.get("results", []) if r.get("status") != "pass")
     log.info("finished %s: %s in %.1f s, %d rows, %d problems - %s", name, answer.get("status"),
              time.monotonic() - started, len(answer.get("results", [])), problems, answer.get("summary"))

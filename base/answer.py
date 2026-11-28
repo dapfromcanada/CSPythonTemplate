@@ -10,7 +10,8 @@
   "inputs": ["path", ...],
   "command": "check-folder",
   "generated_at": "2026-11-27T07:55:00",
-  "rules": "built-in (3fa2c1d0)"
+  "rules": "app/rules.yaml (3fa2c1d0)",
+  "settings": {"rules": {...}, "choices": {...}}   added by command.run(): what the run used
 }
 """
 

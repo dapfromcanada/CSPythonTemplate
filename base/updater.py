@@ -1,4 +1,7 @@
-"""Bring a newer base from the template into an app ("Update to the latest base").
+r"""Bring a newer base from the template into an app ("Update to the latest base").
+
+    .venv\Scripts\python -m base update [--apply]     (normal)
+    .venv\Scripts\python -m base.updater [--apply]    (also works in apps older than base 1.3.0)
 
 How it works: every app keeps a fetch-only Git link called "template" to the template
 repo (CLAUDE.md first-run step 0). This module fetches it, lists the BASE-OWNED files that
@@ -119,7 +122,16 @@ def plan(root: Path) -> UpdatePlan:
 def apply(root: Path) -> UpdatePlan:
     """Copy the changed base-owned files in from the template. Does not commit."""
     root = Path(root)
-    dirty = _git(root, "status", "--porcelain", "--", *BASE_OWNED).strip()
+    if REMOTE in _git(root, "remote").split():
+        _git(root, "fetch", "--quiet", REMOTE)
+    lines = _git(root, "status", "--porcelain", "--", *BASE_OWNED).splitlines()
+    # A changed file that already matches the template loses nothing (e.g. updater.py itself
+    # after the first-time bootstrap), so only real local edits stop the update.
+    dirty = "\n".join(
+        line for line in lines
+        if subprocess.run(["git", "diff", "--quiet", f"{REMOTE}/{BRANCH}", "--", line[3:].strip('"')],
+                          cwd=root).returncode != 0
+    )
     if dirty:
         raise UpdateProblem("Some base files have unsaved changes, so updating would lose them. "
                             "Save or undo them first:\n" + dirty)
@@ -128,3 +140,31 @@ def apply(root: Path) -> UpdatePlan:
     if paths:
         _git(root, "checkout", f"{REMOTE}/{BRANCH}", "--", *paths)
     return result
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Standalone use, so an app older than base 1.3.0 can bootstrap: print the plan or apply it."""
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Bring in the newest base from the template.")
+    parser.add_argument("--apply", action="store_true", help="copy the new base files in")
+    args = parser.parse_args(argv)
+    root = Path(__file__).resolve().parents[1]
+    try:
+        result = apply(root) if args.apply else plan(root)
+    except UpdateProblem as exc:
+        print(f"NOT DONE: {exc}")
+        return 3
+    verb = "Brought in" if args.apply else "Would change"
+    print(f"Base {result.current} -> {result.latest}. {verb} {len(result.changed)} file(s):")
+    for status, path in result.changed:
+        print(f"  {'new' if status == 'A' else 'changed'}: {path}")
+    if result.new_packages:
+        print("Add to pyproject.toml, then run launch.bat: " + ", ".join(result.new_packages))
+    if result.new_ignore_lines:
+        print("Add to .gitignore: " + ", ".join(result.new_ignore_lines))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

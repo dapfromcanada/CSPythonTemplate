@@ -209,6 +209,7 @@ Run a command yourself to check it: `.venv\Scripts\python -m base <command> --<o
   one line what would change. If they agree, run `update --apply`, add any packages it lists to
   `pyproject.toml`, run `launch.bat`, run all tests, report, then "Save my work".
   Only base-owned files are replaced (list in `base/updater.py`); app files are never touched.
-  If it says there is no "template" link (apps made before base 1.3.0), add it:
-  `git remote add template https://github.com/dapfromcanada/CSPythonTemplate.git` and
-  `git remote set-url --push template NO_PUSH_this_is_the_template`.
+  Apps made before base 1.3.0 have no "template" link and no updater yet. Once, run:
+  `git remote add template https://github.com/dapfromcanada/CSPythonTemplate.git`,
+  `git remote set-url --push template NO_PUSH_this_is_the_template`, `git fetch template`,
+  `git checkout template/main -- base/updater.py`, then `.venv\Scripts\python -m base.updater --apply`.

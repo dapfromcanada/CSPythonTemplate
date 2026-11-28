@@ -82,3 +82,17 @@ def test_no_template_link_is_explained(tmp_path):
     _git(app, "remote", "remove", "template")
     with pytest.raises(updater.UpdateProblem, match="no \"template\" link"):
         updater.plan(app)
+
+
+def test_bootstrap_file_that_matches_the_template_does_not_block(tmp_path):
+    """Old apps copy in updater.py first; that alone must not count as a local edit."""
+    tpl = _template(tmp_path)
+    app = _new_app(tmp_path, tpl)
+    (tpl / "base" / "updater_like.py").write_text("z = 3\n")
+    (tpl / "base" / "__init__.py").write_text('BASE_VERSION = "1.1.0"\n')
+    _git(tpl, "add", "-A")
+    _git(tpl, "commit", "-q", "-m", "v1.1")
+    _git(app, "fetch", "-q", "template")
+    _git(app, "checkout", "template/main", "--", "base/updater_like.py")  # the bootstrap step
+    result = updater.apply(app)
+    assert result.current == "1.0.0" and (app / "base" / "__init__.py").read_text().count("1.1.0")

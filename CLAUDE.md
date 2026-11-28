@@ -18,8 +18,9 @@ If `app/app_info.py` still says `NAME = "CSPythonTemplate"`, this is a new app:
 
 1. Run `launch.bat` for them. It keeps everything inside this folder (`.uv`, `.python`, `.venv`).
    Never ask them to type commands.
-2. Ask for the app's name (one question), e.g. "Drive Check". Pick the no-spaces NAME
-   (DriveCheck) yourself.
+2. If they already said the name (e.g. "start my new app called Drive Check", from the new-app
+   skill), use it; don't ask again. Otherwise ask for it (one question). Pick the no-spaces
+   NAME (DriveCheck) yourself; use the folder's name if it already fits.
 3. Run `.venv\Scripts\python -m base.new_app --name DriveCheck --title "Drive Check" --description "<one line>"`.
    In one step it: removes the Git link to the template (so the app can never be pushed into
    it), refuses a name another app on this computer already uses (they would share settings

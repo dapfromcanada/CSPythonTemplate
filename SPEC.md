@@ -4,7 +4,7 @@
 > programmer at release. Sections 6 (Rules) and 7 (Examples) must be complete
 > before the release gate. Add sections if the app needs them.
 
-Base version: 1.4.1 · App version: 0.1.0 · Team: CS
+Base version: 1.4.2 · App version: 0.1.0 · Team: CS
 
 ## 1. The problem
 _In the domain expert's own words: what goes wrong today without this tool?_
@@ -38,12 +38,16 @@ _Sample inputs with the right answer the domain expert agreed to. Each one is a 
 | --- | --- | --- |
 | | | |
 
-## 8. Decisions
+## 8. Reference material
+_Manuals and notes used (title, vendor, model, version, where they live), and known
+reference gaps (what's missing and which parts of the app depend on it)._
+
+## 9. Decisions
 _Dated list of choices made and why._
 
 - 
 
-## 9. Open questions
+## 10. Open questions
 _Claude writes questions here, asks them one at a time, and crosses them off when answered._
 
 - [ ] 

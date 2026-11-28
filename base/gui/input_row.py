@@ -11,9 +11,8 @@ from pathlib import Path
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QWidget
 
-from base.gui.folder_dialog import choose_folder
-
 from base.command import Option
+from base.gui.folder_dialog import choose_folder
 
 LABEL_WIDTH = 110
 ROW_MARGIN = 0

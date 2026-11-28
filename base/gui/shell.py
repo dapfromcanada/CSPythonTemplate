@@ -135,7 +135,6 @@ class MainWindow(QMainWindow):
 
         # body
         self.body_widget = QWidget()
-        self.swap_button = QPushButton("Swap")
         self.run_button = QPushButton("Run")
         self.export_button = QPushButton("Export report")
         self.verdict_label = QLabel(WAITING_TEXT)
@@ -176,7 +175,6 @@ class MainWindow(QMainWindow):
         self.inputs_layout = QVBoxLayout()
         self.button_layout = QHBoxLayout()
         self.button_layout.addStretch(1)
-        self.button_layout.addWidget(self.swap_button)
         self.button_layout.addWidget(self.run_button)
         self.button_layout.addWidget(self.export_button)
 
@@ -209,7 +207,6 @@ class MainWindow(QMainWindow):
         self.help_action.triggered.connect(lambda: self.open_help())
         self.about_action.triggered.connect(self._on_about_action_triggered)
         self.get_help_action.triggered.connect(self._on_get_help_action_triggered)
-        self.swap_button.clicked.connect(self._on_swap_button_clicked)
         self.run_button.clicked.connect(self._on_run_button_clicked)
         self.export_button.clicked.connect(self._on_export_button_clicked)
         self.cancel_button.clicked.connect(self._on_cancel_button_clicked)
@@ -270,10 +267,6 @@ class MainWindow(QMainWindow):
                 row.path_input.setText(last)
         if self.input_rows and self.input_rows[0].path():
             self._show_input_in_panel(self.input_rows[0].path())
-        # Swap only makes sense for two inputs of the same kind (A / B compares).
-        kinds = {r.option.kind for r in self.input_rows}
-        self.swap_button.setVisible(len(self.input_rows) == 2 and len(kinds) == 1)
-        self.swap_button.setToolTip("Swap the two inputs")
 
     def _clear_input_rows(self) -> None:
         while self.inputs_layout.count():
@@ -321,19 +314,8 @@ class MainWindow(QMainWindow):
                 self._show_input_in_panel(path)
         self._after_inputs_changed()
 
-    def _on_swap_button_clicked(self) -> None:
-        logs.action("Swap clicked")
-        first, second = self.input_rows
-        a, b = first.path(), second.path()
-        first.path_input.setText(b)  # set the text directly: one change, not two runs
-        second.path_input.setText(a)
-        for row in self.input_rows:
-            storage.set_setting(f"last_{row.option.dest}", row.path())
-        self._show_input_in_panel(first.path())
-        self._after_inputs_changed()
-
     def _after_inputs_changed(self) -> None:
-        """Any input changed: the old result no longer applies; maybe run straight away.
+        """Any input changed: the old result no longer applies, so clear it.
 
         Why clear: a green banner left on screen after choosing a different file looks like
         that file passed. A wrong GREEN is the worst bug, so the old verdict goes.
@@ -346,9 +328,6 @@ class MainWindow(QMainWindow):
             self.verdict_label.setStyleSheet(styles.verdict_qss(None))
             self.todo_label.setText("")
             self.panel.show_answer({"results": [], "inputs": []})
-        ready = bool(self.input_rows) and all(_exists(r.path()) for r in self.input_rows if r.option.required)
-        if appinfo.AUTO_RUN and ready:
-            QTimer.singleShot(0, self._on_run_button_clicked)
 
     def dragEnterEvent(self, event):  # noqa: N802 (Qt name)
         if event.mimeData().hasUrls() and self.input_rows:

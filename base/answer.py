@@ -12,9 +12,6 @@
   "generated_at": "2026-11-27T07:55:00",
   "rules": "built-in (3fa2c1d0)"
 }
-
-A result row may also carry "label": the app's own word for the row (e.g. INFO, RED),
-shown in the window instead of PASS / WARN / FAIL. The status still decides colour and verdict.
 """
 
 from __future__ import annotations

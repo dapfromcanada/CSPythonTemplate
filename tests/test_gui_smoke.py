@@ -80,16 +80,6 @@ def test_results_view_lists_rows(qapp, demo_folder):
     view.close()
 
 
-def test_results_view_shows_label_and_room_for_long_items(qapp):
-    from base.gui.results_view import ResultsView
-
-    long_item = "configurations/LCMSConfiguration/AcquisitionResolution2_mm"
-    view = ResultsView()
-    view.show_answer({"results": [{"status": "pass", "label": "info", "item": long_item, "message": "4 → 5"}]})
-    assert view.table.item(0, 0).text() == "INFO"
-    assert view.table.columnWidth(1) > 250, "the Item column cuts off long setting names"
-    view.close()
-
 
 def test_files_view_shows_folder_then_statuses(qapp, tmp_path):
     """The Explorer-style panel, built on its own so it works whatever panel the app uses."""
@@ -176,7 +166,7 @@ def test_window_has_the_app_icon(qapp):
     window.close()
 
 
-# ---------------------------------------------------------------- two-input apps (A / B compares)
+# ---------------------------------------------------------------- apps with two inputs
 
 @pytest.fixture
 def two_files(tmp_path):
@@ -210,14 +200,6 @@ class _FakeDrop:
         return self._mime
 
 
-def test_swap_exchanges_the_two_inputs(compare_window, two_files):
-    a, b = two_files
-    compare_window.set_input(a, 0)
-    compare_window.set_input(b, 1)
-    assert not compare_window.swap_button.isHidden()
-    compare_window.swap_button.click()
-    assert [r.path() for r in compare_window.input_rows] == [b, a]
-
 
 def test_dropping_two_files_fills_both_inputs(compare_window, two_files):
     compare_window.dropEvent(_FakeDrop(list(two_files)))
@@ -239,20 +221,6 @@ def test_changing_an_input_clears_the_old_verdict(compare_window, two_files, tmp
     assert "Input changed" in compare_window.verdict_label.text()
 
 
-def test_auto_run_starts_when_every_input_is_chosen(qapp, monkeypatch, two_files):
-    from base import appinfo
-
-    monkeypatch.setattr(appinfo, "MAIN_COMMAND", "compare-demo")
-    monkeypatch.setattr(appinfo, "AUTO_RUN", True)
-    window = MainWindow()
-    window.set_input(two_files[0], 0)
-    qapp.processEvents()
-    assert window._thread is None, "must not run with only one of two inputs chosen"
-    window.set_input(two_files[1], 1)
-    assert _wait_for(qapp, lambda: "NEEDS A LOOK" in window.verdict_label.text()), window.verdict_label.text()
-    assert _wait_for(qapp, lambda: not window._thread.isRunning())
-    window.close()
-
 
 def test_run_with_an_empty_input_is_refused(compare_window, two_files, monkeypatch):
     shown = []
@@ -260,3 +228,13 @@ def test_run_with_an_empty_input_is_refused(compare_window, two_files, monkeypat
     compare_window.set_input(two_files[0], 0)  # second input left empty
     compare_window.run_button.click()
     assert shown == ["Choose the input"] and compare_window._thread is None
+
+
+def test_results_view_gives_long_items_room(qapp):
+    from base.gui.results_view import ResultsView
+
+    long_item = "configurations/LCMSConfiguration/AcquisitionResolution2_mm"
+    view = ResultsView()
+    view.show_answer({"results": [{"status": "pass", "item": long_item, "message": "4 → 5"}]})
+    assert view.table.columnWidth(1) > 250, "the Item column cuts off long names"
+    view.close()

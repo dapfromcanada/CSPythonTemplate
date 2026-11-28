@@ -107,12 +107,9 @@ class ResultsView(QWidget):
 
     # --- Dynamic rows: factory + populate + clear ---
     def _create_row_items(self, row: dict) -> list[QTableWidgetItem]:
-        # "label" lets an app show its own word (e.g. INFO, RED) while the colour and the
-        # verdict still come from the standard pass / warn / fail status.
         status = str(row.get("status", ""))
-        label = str(row.get("label") or status).upper()
         items = []
-        for value in (label, str(row.get("item", "")), str(row.get("message", ""))):
+        for value in (status.upper(), str(row.get("item", "")), str(row.get("message", ""))):
             item = QTableWidgetItem(value)
             item.setData(Qt.UserRole, row)
             items.append(item)

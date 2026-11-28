@@ -112,12 +112,11 @@ widgets follow the GUI standard, one version number, a CHANGELOG entry, ruff sty
 ## How the app is built (for you, not the user)
 
 - `base/` is **base-owned**. Don't edit it inside an app. If the base needs a change, tell the user
-  it should go back to the template as an improvement.
+  it should go back to the template as an improvement. **Only things every app needs go in the
+  base.** A feature one app wants (a Swap button, its own status words) is built in that app.
 - `app/app_info.py` — who the app is, and the ONE version number. `MAIN_COMMAND` is what the
   Run button does; the window shows one input row per folder / file option of that command.
-  Two inputs of the same kind get a Swap button; files dropped on the window fill the rows in
-  order; changing an input clears the old verdict. `AUTO_RUN = True` runs as soon as every
-  input is chosen: only for quick checks (seconds), never for long jobs.
+  Files dropped on the window fill the input rows in order; changing an input clears the old verdict.
 - `app/commands/` — one THIN file per command (`@command(...)` from `base.command`): take the
   inputs, call `app/core`, return one answer. **Never import Qt here or in core**: commands must
   run headless (CLI, tests, selftest). All decisions live here; the window only shows them.

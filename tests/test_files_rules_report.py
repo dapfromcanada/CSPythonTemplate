@@ -78,7 +78,7 @@ def test_missing_rules_section_is_a_plain_error(demo_rules):
 def test_excel_keeps_session_ids_and_never_makes_formulas(tmp_path, demo_folder):
     answer = run("check-demo", input_folder=str(demo_folder))
     answer["results"].append({"status": "warn", "item": "20261028.090619", "message": '=HYPERLINK("x")'})
-    zip_path = report.export_package(answer, tmp_path / "out", all_rows=True)
+    _folder, zip_path = report.export_package(answer, tmp_path / "out", all_rows=True)
     assert report.verify_package(zip_path) == []
     with zipfile.ZipFile(zip_path) as zf:
         names = set(zf.namelist())

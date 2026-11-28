@@ -182,7 +182,7 @@ widgets follow the GUI standard, ruff style. These keep the beta easy to read an
 **Command names:** verb first, lowercase, dashes (`check-calibration`). Core verbs:
 check, compare, list, show, export, convert, calculate. Use a core verb if one fits; a new verb
 is allowed but gets reviewed at release. Reserved: version, update, doctor, commands, config,
-mcp, help, selftest, show-system, export-report, export-help, check-help. Options use dashes
+mcp, help, selftest, show-system, export-report, zip-reports, export-help, check-help. Options use dashes
 (`--input-folder`); input options use `kind="folder"` or `kind="file"`.
 
 **Exit codes** (command line): 0 pass, 1 warn, 2 fail, 3 could not run.
@@ -211,8 +211,11 @@ Run a command yourself to check it: `.venv\Scripts\python -m base <command> --<o
   what the right answer is (one question at a time), write `expected.json`, run the tests.
   Always add "must be refused" examples too (an empty file, the wrong kind of file):
   `"ok": false` plus `"summary_contains"` in `expected.json` (see `base/selftest.py`).
-- **"Make a report"** → run the check, then `export-report`; tell them where the zip was saved
-  (summary.html, problems.xlsx for Excel, problems.csv for programs, info.json).
+- **"Make a report"** → run the check, then `export-report`. It saves a plain report folder
+  (summary.html, problems.xlsx for Excel, problems.csv for programs, info.json) and a zip of it
+  for sharing. Open and read the folder, never the zip. Tell them where both are.
+- **"Zip all my reports"** → `zip-reports`: one zip of every report folder, for upload.
+  The report folders stay as they are.
 - **"Make an icon"** → ask which letters and colour (one question at a time), then run
   `.venv\Scripts\python -m base.gui.make_icon --text <letters> --colour "<#hex>"`, show them `app/icon.png`.
 - **"That's wrong"** → ask what the right answer is, add it as a test, then fix the code.

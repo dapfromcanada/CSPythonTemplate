@@ -133,5 +133,32 @@ def test_export_report_makes_a_whole_package(tmp_path, demo_folder):
     answer = run("export-report", output_folder=str(out), all_rows=True)
     assert answer["ok"], answer["summary"]
     zips = list(out.glob("*.zip"))
-    assert len(zips) == 1
+    folders = [f for f in out.iterdir() if f.is_dir()]
+    assert len(zips) == 1 and len(folders) == 1
+    assert zips[0].stem == folders[0].name
     assert report.verify_package(zips[0]) == []
+    assert report.verify_package(folders[0]) == []
+    assert (folders[0] / "summary.html").is_file()
+
+
+def test_zip_reports_bundles_every_report_and_keeps_the_folders(tmp_path, demo_folder):
+    import time
+    import zipfile
+
+    run("check-demo", input_folder=str(demo_folder))
+    out = tmp_path / "out"
+    run("export-report", output_folder=str(out))
+    time.sleep(1.1)  # report names carry the second
+    run("export-report", output_folder=str(out))
+    answer = run("zip-reports", results_folder=str(out))
+    assert answer["ok"], answer["summary"]
+    bundle = __import__("pathlib").Path(answer["results"][0]["message"])
+    with zipfile.ZipFile(bundle) as zf:
+        tops = {name.split("/")[0] for name in zf.namelist()}
+    folders = {f.name for f in out.iterdir() if f.is_dir()}
+    assert tops == folders and len(folders) == 2
+
+
+def test_zip_reports_with_no_reports_is_a_plain_error(tmp_path):
+    answer = run("zip-reports", results_folder=str(tmp_path))
+    assert not answer["ok"] and "No reports found" in answer["summary"]

@@ -79,7 +79,7 @@ def config(set: str | None = None) -> dict:  # noqa: A002 - matches the option n
 
 @command(
     "export-report",
-    "Save the last result as a report package next to the data.",
+    "Save the last result as a report folder (plus a zip for sharing) next to the data.",
     options=[
         Option("output-folder", "Save here instead of next to the data", kind="folder", required=False),
         Option("all-rows", "Also include every row, not just problems", kind="flag", required=False),
@@ -87,7 +87,7 @@ def config(set: str | None = None) -> dict:  # noqa: A002 - matches the option n
     base=True,
 )
 def export_report(output_folder: str | None = None, all_rows: bool = False) -> dict:
-    """Package the last answer as a report zip next to the data (or in output_folder)."""
+    """Save the last answer as a report folder and its zip next to the data (or in output_folder)."""
     from base import report
 
     last = storage.load_last_answer()
@@ -100,11 +100,42 @@ def export_report(output_folder: str | None = None, all_rows: bool = False) -> d
             out = storage.output_dir_for(last["inputs"][0])
         else:
             return error_answer("No input folder known. Choose where to save with --output-folder.")
-        path = report.export_package(last, out, all_rows=all_rows)
-    except storage.OutputNotWritable as exc:
+        folder, zip_path = report.export_package(last, out, all_rows=all_rows)
+    except (storage.OutputNotWritable, OSError) as exc:
         return error_answer(str(exc))
-    row = {"status": "pass", "item": "report", "message": str(path)}
-    return make_answer("pass", f"Report saved: {path}", results=[row])
+    rows = [
+        {"status": "pass", "item": "report", "message": str(folder / "summary.html")},
+        {"status": "pass", "item": "zip", "message": str(zip_path)},
+    ]
+    return make_answer("pass", f"Report saved: {folder}  (zip for sharing: {zip_path.name})", results=rows)
+
+
+@command(
+    "zip-reports",
+    "Put every report in a results folder into one zip for sharing or upload.",
+    options=[
+        Option("results-folder", "Results folder (default: the one next to the last data)", kind="folder",
+               required=False),
+    ],
+    base=True,
+)
+def zip_reports(results_folder: str | None = None) -> dict:
+    """Bundle every report folder in the results folder into one zip. Report folders are not changed."""
+    from base import report
+
+    try:
+        if results_folder:
+            folder = Path(results_folder)
+        else:
+            last = storage.load_last_answer()
+            if not last or not last.get("inputs"):
+                return error_answer("No results folder known. Choose one with --results-folder.")
+            folder = storage.output_dir_for(last["inputs"][0])
+        zip_path, count = report.zip_all_reports(folder)
+    except (storage.OutputNotWritable, OSError) as exc:
+        return error_answer(str(exc))
+    row = {"status": "pass", "item": "zip", "message": str(zip_path)}
+    return make_answer("pass", f"Zipped {count} report(s): {zip_path}", results=[row])
 
 
 SAMPLES_DIR = Path(__file__).resolve().parents[1] / "samples"

@@ -24,8 +24,8 @@ import time
 import webbrowser
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QObject, QStandardPaths, QThread, QTimer, Signal, Slot
-from PySide6.QtGui import QAction, QActionGroup, QIcon, QKeySequence
+from PySide6.QtCore import QByteArray, QObject, QStandardPaths, QThread, QTimer, QUrl, Signal, Slot
+from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -118,6 +118,7 @@ class MainWindow(QMainWindow):
         self.open_action = QAction("Open...", self)
         self.recent_menu = self.file_menu.addMenu("Recent")
         self.export_action = QAction("Export report", self)
+        self.zip_reports_action = QAction("Zip all reports...", self)
         self.exit_action = QAction("Exit", self)
         self.settings_menu = self.menuBar().addMenu("&Settings")
         self.appearance_menu = self.settings_menu.addMenu("Appearance")
@@ -154,6 +155,7 @@ class MainWindow(QMainWindow):
         self.file_menu.insertAction(self.recent_menu.menuAction(), self.open_action)
         self.file_menu.addSeparator()
         self.file_menu.addAction(self.export_action)
+        self.file_menu.addAction(self.zip_reports_action)
         self.file_menu.addSeparator()
         self.file_menu.addAction(self.exit_action)
         for action in self.appearance_actions.values():
@@ -190,6 +192,7 @@ class MainWindow(QMainWindow):
     def _connect_signals(self) -> None:
         self.open_action.triggered.connect(self._on_open_action_triggered)
         self.export_action.triggered.connect(self._on_export_button_clicked)
+        self.zip_reports_action.triggered.connect(self._on_zip_reports_action_triggered)
         self.exit_action.triggered.connect(self.close)
         for key, action in self.appearance_actions.items():
             action.triggered.connect(lambda _=False, k=key: self._on_appearance_action_triggered(k))
@@ -460,12 +463,41 @@ class MainWindow(QMainWindow):
             if not folder:
                 return
             answer = run("export-report", output_folder=folder)
-        if answer["ok"]:
-            path = answer["results"][0]["message"]
-            self._update_status(output=str(Path(path).parent))
-            QMessageBox.information(self, "Report saved", f"Saved:\n{path}")
-        else:
+        if not answer["ok"]:
             show_error(self, "Report not saved", answer["summary"], command="export-report")
+            return
+        summary = Path(answer["results"][0]["message"])
+        zip_path = Path(answer["results"][1]["message"])
+        self._update_status(output=str(summary.parent.parent))
+        box = QMessageBox(QMessageBox.Information, "Report saved",
+                          f"Report folder:\n{summary.parent}\n\nZip for sharing:\n{zip_path.name}", parent=self)
+        open_button = box.addButton("Open report", QMessageBox.AcceptRole)
+        folder_button = box.addButton("Show folder", QMessageBox.ActionRole)
+        box.addButton(QMessageBox.Close)
+        box.exec()
+        if box.clickedButton() is open_button:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(summary)))  # the plain copy, never the zip
+        elif box.clickedButton() is folder_button:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(summary.parent.parent)))
+
+    def _on_zip_reports_action_triggered(self) -> None:
+        logs.action("Zip all reports clicked")
+        answer = run("zip-reports")
+        if not answer["ok"]:
+            folder = choose_folder(self, "Choose the results folder with the reports to zip")
+            if not folder:
+                return
+            answer = run("zip-reports", results_folder=folder)
+        if not answer["ok"]:
+            show_error(self, "Reports not zipped", answer["summary"], command="zip-reports")
+            return
+        zip_path = Path(answer["results"][0]["message"])
+        box = QMessageBox(QMessageBox.Information, "Reports zipped", answer["summary"], parent=self)
+        folder_button = box.addButton("Show folder", QMessageBox.ActionRole)
+        box.addButton(QMessageBox.Close)
+        box.exec()
+        if box.clickedButton() is folder_button:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(zip_path.parent)))
 
     # --- Business Logic: settings ---
     def change_theme(self, mode: str) -> None:

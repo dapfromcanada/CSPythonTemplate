@@ -1,6 +1,10 @@
 """Report package: the same for every app.
 
-    <App>_<machine>_<YYYY-MM-DD_HHMM>.zip
+Each report is a plain folder (open it straight away) plus a zip of that folder
+(for sharing and uploading). Both sit side by side in the results folder:
+
+    <App>_<machine>_<YYYY-MM-DD_HHMMSS>/       the report the app and people open
+    <App>_<machine>_<YYYY-MM-DD_HHMMSS>.zip    the same files, for sending
       summary.html   people: big verdict, What to do, problems table, footer
       problems.xlsx  always: only rows with a problem, for people (Excel keeps IDs like
                      20261028.090619 exactly, because every text cell is written as text)
@@ -20,6 +24,7 @@ import hashlib
 import html
 import io
 import json
+import shutil
 import socket
 import zipfile
 from pathlib import Path
@@ -148,18 +153,35 @@ def summary_html(answer: dict) -> str:
 </body></html>"""
 
 
+def _report_name(machine: str) -> str:
+    stamp = _dt.datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    return f"{appinfo.NAME}_{machine}_{stamp}"
+
+
+def _write_zip(zip_path: Path, folders: list[Path], nest: bool) -> None:
+    """Zip whole report folders. nest=True keeps each folder name inside the zip."""
+    tmp = zip_path.with_name(zip_path.name + ".tmp")
+    with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for folder in folders:
+            for f in sorted(folder.rglob("*")):
+                if f.is_file():
+                    rel = f.relative_to(folder.parent if nest else folder)
+                    zf.write(f, rel.as_posix())
+    tmp.replace(zip_path)  # never a half-written zip
+
+
 def export_package(
     answer: dict,
     out_dir: str | Path,
     all_rows: bool = False,
     column_notes: dict | None = None,
-) -> Path:
-    """Write the zip package into out_dir and return its path."""
+) -> tuple[Path, Path]:
+    """Write the report folder and its zip into out_dir. Returns (folder, zip)."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     machine = storage.get_setting("machine_label") or socket.gethostname()
-    stamp = _dt.datetime.now().strftime("%Y-%m-%d_%H%M%S")
-    zip_path = storage.ensure_inside(out_dir / f"{appinfo.NAME}_{machine}_{stamp}.zip", out_dir)
+    folder = storage.ensure_inside(out_dir / _report_name(machine), out_dir)
+    zip_path = folder.with_name(folder.name + ".zip")
 
     results = answer.get("results", [])
     problems = [r for r in results if r.get("status") != "pass"]
@@ -191,24 +213,59 @@ def export_package(
     }
     files["info.json"] = json.dumps(info, indent=2)
 
-    tmp = zip_path.with_suffix(".zip.tmp")
-    with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for name, text in files.items():
-            zf.writestr(name, text)
-    tmp.replace(zip_path)
-    return zip_path
+    # Build in a temp folder, then rename, so a crash never leaves half a report.
+    tmp_folder = folder.with_name(folder.name + ".tmp")
+    if tmp_folder.exists():
+        shutil.rmtree(tmp_folder)
+    tmp_folder.mkdir()
+    for name, content in files.items():
+        (tmp_folder / name).write_bytes(_bytes(content))
+    tmp_folder.replace(folder)
+    _write_zip(zip_path, [folder], nest=False)
+    return folder, zip_path
 
 
-def verify_package(zip_path: str | Path) -> list[str]:
-    """Check a copied package arrived whole. Empty list = good."""
+def is_report_folder(folder: Path) -> bool:
+    """A finished report folder (has info.json, not a half-built .tmp)."""
+    return folder.is_dir() and (folder / "info.json").is_file() and not folder.name.endswith(".tmp")
+
+
+def zip_all_reports(results_dir: str | Path) -> tuple[Path, int]:
+    """Bundle every report folder in results_dir into one zip for upload.
+    Returns (zip path, number of reports). The report folders are left as they are."""
+    results_dir = Path(results_dir)
+    folders = sorted(f for f in results_dir.iterdir() if is_report_folder(f))
+    if not folders:
+        raise FileNotFoundError(f"No reports found in {results_dir}")
+    stamp = _dt.datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    zip_path = storage.ensure_inside(results_dir / f"{appinfo.NAME}_all_reports_{stamp}.zip", results_dir)
+    _write_zip(zip_path, folders, nest=True)
+    return zip_path, len(folders)
+
+
+def verify_package(path: str | Path) -> list[str]:
+    """Check a report (folder or its zip) is whole. Empty list = good."""
+    path = Path(path)
     problems = []
-    with zipfile.ZipFile(zip_path) as zf:
-        bad = zf.testzip()
-        if bad:
-            problems.append(f"{bad} is damaged")
-        info = json.loads(zf.read("info.json"))
-        for name, expected in info.get("sha256", {}).items():
-            actual = hashlib.sha256(zf.read(name)).hexdigest()
-            if actual != expected:
-                problems.append(f"{name} does not match its checksum")
+    if path.is_dir():
+        def read(name: str) -> bytes:
+            return (path / name).read_bytes()
+    else:
+        with zipfile.ZipFile(path) as zf:  # read it all, then close (Windows locks open files)
+            bad = zf.testzip()
+            if bad:
+                problems.append(f"{bad} is damaged")
+            contents = {name: zf.read(name) for name in zf.namelist()}
+
+        def read(name: str) -> bytes:
+            return contents[name]
+    info = json.loads(read("info.json"))
+    for name, expected in info.get("sha256", {}).items():
+        try:
+            actual = hashlib.sha256(read(name)).hexdigest()
+        except (KeyError, FileNotFoundError):
+            problems.append(f"{name} is missing")
+            continue
+        if actual != expected:
+            problems.append(f"{name} does not match its checksum")
     return problems

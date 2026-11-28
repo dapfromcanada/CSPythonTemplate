@@ -59,6 +59,12 @@ STALL_S = 30  # no progress for this long -> say so in the status bar
 PROGRESS_WIDTH = 160
 VERDICT_WORDS = {"pass": "✓ ALL GOOD", "warn": "! NEEDS A LOOK", "fail": "✕ PROBLEM FOUND"}
 WAITING_TEXT = "Choose the input and press Run."
+STALE_TEXT = "Input changed — press Run to check it. (The result shown before was for the old input.)"
+
+
+def _exists(path: str) -> bool:
+    """True only for a real chosen path. Path("") means "this folder" and would count as chosen."""
+    return bool(path) and Path(path).exists()
 
 
 def _clock(seconds: float) -> str:
@@ -129,6 +135,7 @@ class MainWindow(QMainWindow):
 
         # body
         self.body_widget = QWidget()
+        self.swap_button = QPushButton("Swap")
         self.run_button = QPushButton("Run")
         self.export_button = QPushButton("Export report")
         self.verdict_label = QLabel(WAITING_TEXT)
@@ -169,6 +176,7 @@ class MainWindow(QMainWindow):
         self.inputs_layout = QVBoxLayout()
         self.button_layout = QHBoxLayout()
         self.button_layout.addStretch(1)
+        self.button_layout.addWidget(self.swap_button)
         self.button_layout.addWidget(self.run_button)
         self.button_layout.addWidget(self.export_button)
 
@@ -201,6 +209,7 @@ class MainWindow(QMainWindow):
         self.help_action.triggered.connect(lambda: self.open_help())
         self.about_action.triggered.connect(self._on_about_action_triggered)
         self.get_help_action.triggered.connect(self._on_get_help_action_triggered)
+        self.swap_button.clicked.connect(self._on_swap_button_clicked)
         self.run_button.clicked.connect(self._on_run_button_clicked)
         self.export_button.clicked.connect(self._on_export_button_clicked)
         self.cancel_button.clicked.connect(self._on_cancel_button_clicked)
@@ -229,6 +238,7 @@ class MainWindow(QMainWindow):
             self.setWindowIcon(QIcon(str(APP_ICON)))
         self.prototype_label.setVisible(appinfo.PROTOTYPE)
         self.reset_rules_action.setVisible(rules.BUILTIN_FILE.exists())
+        self.setAcceptDrops(True)  # drop one or more files / folders anywhere on the window
         self.tick_timer.setInterval(TICK_MS)
         self._show_running(False)
         self.appearance_actions[appearance.current_mode()].setChecked(True)
@@ -260,6 +270,10 @@ class MainWindow(QMainWindow):
                 row.path_input.setText(last)
         if self.input_rows and self.input_rows[0].path():
             self._show_input_in_panel(self.input_rows[0].path())
+        # Swap only makes sense for two inputs of the same kind (A / B compares).
+        kinds = {r.option.kind for r in self.input_rows}
+        self.swap_button.setVisible(len(self.input_rows) == 2 and len(kinds) == 1)
+        self.swap_button.setToolTip("Swap the two inputs")
 
     def _clear_input_rows(self) -> None:
         while self.inputs_layout.count():
@@ -298,14 +312,63 @@ class MainWindow(QMainWindow):
 
     def _on_input_row_path_chosen(self, option, path: str) -> None:
         logs.action("input %s chosen: %s", option.name, path)
-        if path and Path(path).exists():
+        if _exists(path):
             storage.set_setting(f"last_{option.dest}", path)
             recent = [p for p in storage.get_setting("recent", []) if p != path]
             storage.set_setting("recent", [path] + recent[: MAX_RECENT - 1])
             self._populate_recent_menu()
             if self.input_rows and option is self.input_rows[0].option:
                 self._show_input_in_panel(path)
+        self._after_inputs_changed()
+
+    def _on_swap_button_clicked(self) -> None:
+        logs.action("Swap clicked")
+        first, second = self.input_rows
+        a, b = first.path(), second.path()
+        first.path_input.setText(b)  # set the text directly: one change, not two runs
+        second.path_input.setText(a)
+        for row in self.input_rows:
+            storage.set_setting(f"last_{row.option.dest}", row.path())
+        self._show_input_in_panel(first.path())
+        self._after_inputs_changed()
+
+    def _after_inputs_changed(self) -> None:
+        """Any input changed: the old result no longer applies; maybe run straight away.
+
+        Why clear: a green banner left on screen after choosing a different file looks like
+        that file passed. A wrong GREEN is the worst bug, so the old verdict goes.
+        """
         self._update_status()
+        if self._thread is not None and self._thread.isRunning():
+            return
+        if self.verdict_label.text() != WAITING_TEXT:
+            self.verdict_label.setText(STALE_TEXT)
+            self.verdict_label.setStyleSheet(styles.verdict_qss(None))
+            self.todo_label.setText("")
+            self.panel.show_answer({"results": [], "inputs": []})
+        ready = bool(self.input_rows) and all(_exists(r.path()) for r in self.input_rows if r.option.required)
+        if appinfo.AUTO_RUN and ready:
+            QTimer.singleShot(0, self._on_run_button_clicked)
+
+    def dragEnterEvent(self, event):  # noqa: N802 (Qt name)
+        if event.mimeData().hasUrls() and self.input_rows:
+            event.acceptProposedAction()
+
+    def dropEvent(self, event):  # noqa: N802 (Qt name)
+        """Several files dropped: fill the input rows in order. One file: the first empty row."""
+        paths = [str(Path(u.toLocalFile())) for u in event.mimeData().urls() if u.toLocalFile()]
+        if not paths or not self.input_rows:
+            return
+        logs.action("dropped on window: %s", paths)
+        if len(paths) == 1:
+            empty = [r for r in self.input_rows if not r.path()]
+            (empty[0] if empty else self.input_rows[0]).set_path(paths[0])
+            return
+        for row, path in zip(self.input_rows, paths, strict=False):
+            row.path_input.setText(path)
+            storage.set_setting(f"last_{row.option.dest}", path)
+        self._show_input_in_panel(self.input_rows[0].path())
+        self._after_inputs_changed()
 
     def _show_input_in_panel(self, path: str) -> None:
         if Path(path).exists() and hasattr(self.panel, "set_input"):
@@ -314,8 +377,11 @@ class MainWindow(QMainWindow):
     def _update_status(self, output: str = "") -> None:
         """The idle status line: who the app is, what it's looking at, which rules."""
         parts = [f"{appinfo.NAME} {appinfo.VERSION} (base {BASE_VERSION})"]
-        if self.input_rows and self.input_rows[0].path():
-            parts.append(f"input: {self.input_rows[0].path()}")
+        chosen = [r.path() for r in self.input_rows if r.path()]
+        if len(chosen) == 1:
+            parts.append(f"input: {chosen[0]}")
+        elif chosen:
+            parts.append("inputs: " + "  |  ".join(Path(p).name for p in chosen))
         described = rules.describe()
         if described:
             parts.append(f"rules: {described}")
@@ -332,10 +398,12 @@ class MainWindow(QMainWindow):
 
     def _on_run_button_clicked(self) -> None:
         logs.action("Run clicked")
+        if self._thread is not None and self._thread.isRunning():
+            return  # one run at a time: a second one would replace the running thread
         if not self.main_command:
             show_error(self, "Nothing to run", "This app has no main command yet.")
             return
-        missing = [r.option.label for r in self.input_rows if r.option.required and not Path(r.path()).exists()]
+        missing = [r.option.label for r in self.input_rows if r.option.required and not _exists(r.path())]
         if missing:
             show_error(self, "Choose the input", "Choose something that exists for: " + ", ".join(missing))
             return

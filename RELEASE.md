@@ -13,6 +13,8 @@ Claude can check most of it: say **"check the release list"**. Every box must be
 - [ ] All tests pass (`.venv\Scripts\python -m pytest`), including the architecture tests.
 - [ ] Extra tests for edge cases: empty, broken, huge and odd files (Claude can generate many).
 - [ ] An empty or unreadable input is an **error, never a pass**. A wrong GREEN is the worst bug.
+- [ ] **Same answer as the old tool**, if there is one: real files in `real_samples/` (never in
+      Git) with the old tool's answer as `expected.json`; `pytest` shows them passing.
 
 ## 3. Safe
 - [ ] Input data is only read. Results go only in `_<AppName>` next to the data, or a new

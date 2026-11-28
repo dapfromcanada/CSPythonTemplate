@@ -4,7 +4,7 @@
 > programmer at release. Sections 6 (Rules) and 7 (Examples) must be complete
 > before the release gate. Add sections if the app needs them.
 
-Base version: 1.2.0 · App version: 0.1.0 · Team: CS
+Base version: 1.3.0 · App version: 0.1.0 · Team: CS
 
 ## 1. The problem
 _In the domain expert's own words: what goes wrong today without this tool?_

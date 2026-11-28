@@ -8,3 +8,4 @@ TEAM = "cs"                          # which department pack this app uses
 PROTOTYPE = True                     # True until the app passes the release gate
 MAIN_COMMAND = "check-folder"        # what the Run button does
 INPUT_KIND = "folder"                # "folder" or "file"
+AUTO_RUN = False                     # True = run as soon as every input is chosen (only for quick checks)

@@ -16,17 +16,18 @@ an empty, missing or unreadable input is an error, never a pass.
 
 If `app/app_info.py` still says `NAME = "CSPythonTemplate"`, this is a new app:
 
-0. **Cut the link to the template first.** This folder was cloned from the template repo,
-   so Git still points at it. Run `git remote remove origin` straight away. An app is
-   **never** pushed to the template repo; it gets its own private repo (see "Save my work" below).
-1. Ask for the app's name (one question). Then update `app/app_info.py`
-   (NAME without spaces, DISPLAY_NAME, DESCRIPTION), the `name` in `pyproject.toml`,
-   and the title of `SPEC.md`. Make its icon from the initials:
-   `.venv\Scripts\python -m base.gui.make_icon --text PC` (2–3 letters; run after step 3).
-   Replace the example commands, samples and `app/rules.yaml` sections as the real ones arrive.
-2. Ask which team they are in (CS or other). Keep that pack in `resources/`.
-3. Run `launch.bat` for them. It keeps everything inside this folder (`.uv`, `.python`, `.venv`). Never ask them to type commands.
-4. Once the app opens, ask: "Want a shortcut on your desktop?" If yes, run
+1. Run `launch.bat` for them. It keeps everything inside this folder (`.uv`, `.python`, `.venv`).
+   Never ask them to type commands.
+2. Ask for the app's name (one question), e.g. "Drive Check". Pick the no-spaces NAME
+   (DriveCheck) and 2–3 icon letters yourself.
+3. Run `.venv\Scripts\python -m base.new_app --name DriveCheck --title "Drive Check" --initials DC --description "<one line>"`.
+   In one step it: makes the Git link to the template **fetch-only** (base updates yes, pushes
+   to the template never), refuses a name another app on this computer already uses (they
+   would share settings and rules), removes the example commands, samples and rules, renames
+   the app everywhere and makes its icon. If it prints NOT DONE, tell them why in one line and
+   ask for another name. The app gets its own private repo later (see "Save my work").
+4. Ask which team they are in (CS or other). Keep that pack in `resources/`.
+   Once the app opens, ask: "Want a shortcut on your desktop?" If yes, run
    `powershell -NoProfile -ExecutionPolicy Bypass -File base\tools\make_shortcut.ps1 -Name "<DISPLAY_NAME>"`
    (add `-StartMenu` if they want that too). Tell them: if this folder moves, ask me to fix the shortcut.
 5. Start the interview to fill in `SPEC.md`: the problem in their words, inputs, outputs, rules.
@@ -74,8 +75,14 @@ If `app/app_info.py` still says `NAME = "CSPythonTemplate"`, this is a new app:
 3. A bug report becomes a test first: add an example in `samples/`, show it failing, then fix the code.
 4. **Never change or delete a test to make it pass** unless the user agrees the expected answer was wrong.
 5. Test on `samples/` only. Real data only if the user asks, read-only, after they confirm it is backed up.
-6. After GUI changes, start the app (`.venv\Scripts\python -m base`) and confirm the window opens without errors.
-7. If tests still fail after three honest tries, stop and explain the problem in plain words.
+   Real files used as tests go in `real_samples/<command>/<example>/` (same layout, never in Git;
+   or a shared folder set in `REAL_SAMPLES_DIR`). The tests run them when they are there.
+6. **If an old tool or spreadsheet already does this job, compare with it.** Run both on the same
+   real files, put those files in `real_samples/` with the old tool's answer as `expected.json`,
+   and show the user where the two differ. Each difference is either a bug in the new app or
+   a rule the user wants changed: ask which, one at a time.
+7. After GUI changes, start the app (`.venv\Scripts\python -m base`) and confirm the window opens without errors.
+8. If tests still fail after three honest tries, stop and explain the problem in plain words.
 
 Adding a test usually means adding files, not code: put the input files in
 `samples/<command>/<example>/` plus `expected.json` (see `base/selftest.py`). The same
@@ -96,6 +103,8 @@ widgets follow the GUI standard, one version number, a CHANGELOG entry, ruff sty
 - **Never put passwords, tokens or keys in code, settings or Git.** The database uses Windows login,
   so no password is needed. Anything private goes in a local file listed in `.gitignore`.
 - **Never push real customer files to GitHub.** Only cleaned files go in `samples/`.
+- **A new app needs a name no other app on the computer uses** (`base.new_app` checks):
+  the name decides the settings, rules and log folder.
 - **Approved packages only.** Don't add a package to `pyproject.toml` without noting it in SPEC.md Decisions.
 - Nothing internal is hard-coded: paths, server names and folders live in settings, because customers
   run these apps too.
@@ -106,6 +115,9 @@ widgets follow the GUI standard, one version number, a CHANGELOG entry, ruff sty
   it should go back to the template as an improvement.
 - `app/app_info.py` — who the app is, and the ONE version number. `MAIN_COMMAND` is what the
   Run button does; the window shows one input row per folder / file option of that command.
+  Two inputs of the same kind get a Swap button; files dropped on the window fill the rows in
+  order; changing an input clears the old verdict. `AUTO_RUN = True` runs as soon as every
+  input is chosen: only for quick checks (seconds), never for long jobs.
 - `app/commands/` — one THIN file per command (`@command(...)` from `base.command`): take the
   inputs, call `app/core`, return one answer. **Never import Qt here or in core**: commands must
   run headless (CLI, tests, selftest). All decisions live here; the window only shows them.
@@ -124,8 +136,9 @@ widgets follow the GUI standard, one version number, a CHANGELOG entry, ruff sty
   optional `set_input(path)` and `refresh()` (redraw after a light / dark switch).
   Two ready-made panels: `FilesView` (Explorer-style, for folder checks; the default) and
   `ResultsView` (plain table, for results that are not files, e.g. compared settings).
-- Two worked examples to copy: `check-folder` (one folder input, results are files) and
-  `compare-files` (two file inputs, results are lines).
+- Two worked examples: `check-folder` (one folder input, results are files) and
+  `compare-files` (two file inputs, results are lines). `base.new_app` removes them from a new
+  app; to look at them later: `git show template/main:app/commands/check_folder.py`.
 - **Window code follows `GUI_Coding_Standards.md`**: `__init__` only calls the five setup
   helpers, every widget and layout is a named attribute, constants instead of numbers,
   styles only in `base/gui/styles.py` (or the app's own styles module), slots named
@@ -163,7 +176,9 @@ Run a command yourself to check it: `.venv\Scripts\python -m base <command> --<o
 
 ## Common requests (what the user's plain words mean)
 
-- **"Add this file as a test"** → copy it (cleaned) into `samples/<command>/<name>/input/`, ask
+- **"Add this file as a test"** → ask whether it may go in Git. Yes (cleaned, no customer data):
+  `samples/`. No (real vehicle or customer file): `real_samples/` on this computer only. Copy it
+  into `<folder>/<command>/<name>/`, ask
   what the right answer is (one question at a time), write `expected.json`, run the tests.
   Always add "must be refused" examples too (an empty file, the wrong kind of file):
   `"ok": false` plus `"summary_contains"` in `expected.json` (see `base/selftest.py`).
@@ -173,8 +188,10 @@ Run a command yourself to check it: `.venv\Scripts\python -m base <command> --<o
   show them `app/icon.png`.
 - **"That's wrong"** → ask what the right answer is, add it as a test, then fix the code.
 - **"Save my work"** → commit with a plain message and push to GitHub (never real customer files).
-  First check `git remote -v`. If it points at the template (`CSPythonTemplate`), stop: never
-  push there. If there is no remote yet, ask for the link of the app's own
+  First check `git remote -v`. "origin" must be the app's own repo; "template" is fetch-only.
+  If "origin" points at the template (`CSPythonTemplate`), stop: never push there. Run
+  `git remote rename origin template` and
+  `git remote set-url --push template NO_PUSH_this_is_the_template` first. If there is no "origin" yet, ask for the link of the app's own
   private repo (their team lead makes it, named like the app), then `git remote add origin <link>`.
   If the push is refused with 403, their GitHub account has no access yet: say so in one line,
   their team lead must add them. Never ask for, store or email a password or key.
@@ -188,5 +205,10 @@ Run a command yourself to check it: `.venv\Scripts\python -m base <command> --<o
   UV_ settings above), read the error, fix it, explain in one line. If PySide6 fails with
   "DLL load failed", the packages are half-replaced (e.g. after changing the Qt package):
   run `.uv\uv.exe sync --reinstall` (no deleting needed).
-- **"Update to the latest base"** → compare `base/__init__.py BASE_VERSION` with the template
-  repo, bring the base changes in, run all tests, report.
+- **"Update to the latest base"** → run `.venv\Scripts\python -m base update` and tell them in
+  one line what would change. If they agree, run `update --apply`, add any packages it lists to
+  `pyproject.toml`, run `launch.bat`, run all tests, report, then "Save my work".
+  Only base-owned files are replaced (list in `base/updater.py`); app files are never touched.
+  If it says there is no "template" link (apps made before base 1.3.0), add it:
+  `git remote add template https://github.com/dapfromcanada/CSPythonTemplate.git` and
+  `git remote set-url --push template NO_PUSH_this_is_the_template`.

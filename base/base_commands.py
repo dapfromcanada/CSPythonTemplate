@@ -143,3 +143,40 @@ def selftest(samples_folder: str | None = None, output_file: str | None = None) 
         lines += [f"  [{r['status']}] {r['item']}: {r['message']}" for r in answer["results"]]
         Path(output_file).write_text("\n".join(lines) + "\n", encoding="utf-8")
     return answer
+
+
+@command(
+    "update",
+    "Bring in the newest base from the template (never touches the app's own files).",
+    options=[Option("apply", "Copy the new base files in (without this: only show what would change)",
+                    kind="flag", required=False)],
+    base=True,
+)
+def update(apply: bool = False) -> dict:
+    """Show (or apply) the base files that changed in the template since this app's base version."""
+    from base import updater
+
+    root = Path(__file__).resolve().parents[1]
+    try:
+        result = updater.apply(root) if apply else updater.plan(root)
+    except updater.UpdateProblem as exc:
+        return error_answer(str(exc))
+    rows = [{"status": "warn", "item": path, "message": "new in the template" if s == "A" else "changed"}
+            for s, path in result.changed]
+    messages = []
+    if result.new_packages:
+        messages.append({"level": "warn", "text": "The new base needs these packages; add them to "
+                         "pyproject.toml, then run launch.bat: " + ", ".join(result.new_packages)})
+    if result.new_ignore_lines:
+        messages.append({"level": "warn", "text": "Add these lines to .gitignore (it belongs to the app): "
+                         + ", ".join(result.new_ignore_lines)})
+    if not result.changed:
+        return make_answer("pass", f"Base {result.current} is already the newest ({result.latest}).",
+                           rows, messages)
+    if apply:
+        messages.append({"level": "info", "text": "Now run all the tests, then save your work."})
+        summary = f"Updated base {result.current} -> {result.latest}: {len(rows)} file(s) brought in."
+    else:
+        summary = (f"Base {result.current} -> {result.latest} is available: {len(rows)} file(s) would change. "
+                   "Run update --apply to bring them in.")
+    return make_answer("warn", summary, rows, messages)

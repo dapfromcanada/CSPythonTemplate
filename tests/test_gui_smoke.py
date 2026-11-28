@@ -174,3 +174,89 @@ def test_window_has_the_app_icon(qapp):
     window = MainWindow()
     assert not window.windowIcon().isNull()
     window.close()
+
+
+# ---------------------------------------------------------------- two-input apps (A / B compares)
+
+@pytest.fixture
+def two_files(tmp_path):
+    a = tmp_path / "a.txt"
+    b = tmp_path / "b.txt"
+    a.write_text("one\n", encoding="utf-8")
+    b.write_text("two\n", encoding="utf-8")
+    return str(a), str(b)
+
+
+@pytest.fixture
+def compare_window(qapp, monkeypatch):
+    from base import appinfo
+
+    monkeypatch.setattr(appinfo, "MAIN_COMMAND", "compare-demo")
+    window = MainWindow()
+    yield window
+    window.close()
+
+
+class _FakeDrop:
+    """Just enough of a QDropEvent for dropEvent: the dropped file paths."""
+
+    def __init__(self, paths):
+        from PySide6.QtCore import QMimeData, QUrl
+
+        self._mime = QMimeData()
+        self._mime.setUrls([QUrl.fromLocalFile(p) for p in paths])
+
+    def mimeData(self):  # noqa: N802 (Qt name)
+        return self._mime
+
+
+def test_swap_exchanges_the_two_inputs(compare_window, two_files):
+    a, b = two_files
+    compare_window.set_input(a, 0)
+    compare_window.set_input(b, 1)
+    assert not compare_window.swap_button.isHidden()
+    compare_window.swap_button.click()
+    assert [r.path() for r in compare_window.input_rows] == [b, a]
+
+
+def test_dropping_two_files_fills_both_inputs(compare_window, two_files):
+    compare_window.dropEvent(_FakeDrop(list(two_files)))
+    assert [r.path() for r in compare_window.input_rows] == list(two_files)
+    assert "a.txt" in compare_window.status_label.text() and "b.txt" in compare_window.status_label.text()
+
+
+def test_changing_an_input_clears_the_old_verdict(compare_window, two_files, tmp_path):
+    """A green banner must never stay on screen next to a file that was not checked."""
+    a, b = two_files
+    compare_window.set_input(a, 0)
+    compare_window.set_input(b, 1)
+    compare_window.show_answer(run("compare-demo", file_a=a, file_b=a))
+    assert "ALL GOOD" in compare_window.verdict_label.text()
+    other = tmp_path / "c.txt"
+    other.write_text("three\n", encoding="utf-8")
+    compare_window.set_input(str(other), 1)
+    assert "ALL GOOD" not in compare_window.verdict_label.text()
+    assert "Input changed" in compare_window.verdict_label.text()
+
+
+def test_auto_run_starts_when_every_input_is_chosen(qapp, monkeypatch, two_files):
+    from base import appinfo
+
+    monkeypatch.setattr(appinfo, "MAIN_COMMAND", "compare-demo")
+    monkeypatch.setattr(appinfo, "AUTO_RUN", True)
+    window = MainWindow()
+    window.set_input(two_files[0], 0)
+    qapp.processEvents()
+    assert window._thread is None, "must not run with only one of two inputs chosen"
+    window.set_input(two_files[1], 1)
+    assert _wait_for(qapp, lambda: "NEEDS A LOOK" in window.verdict_label.text()), window.verdict_label.text()
+    assert _wait_for(qapp, lambda: not window._thread.isRunning())
+    window.close()
+
+
+def test_run_with_an_empty_input_is_refused(compare_window, two_files, monkeypatch):
+    shown = []
+    monkeypatch.setattr("base.gui.shell.show_error", lambda *a, **k: shown.append(a[1]))
+    compare_window.set_input(two_files[0], 0)  # second input left empty
+    compare_window.run_button.click()
+    assert shown == ["Choose the input"] and compare_window._thread is None

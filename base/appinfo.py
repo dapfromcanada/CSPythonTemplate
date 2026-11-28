@@ -12,3 +12,4 @@ TEAM: str = getattr(_info, "TEAM", "common")
 PROTOTYPE: bool = getattr(_info, "PROTOTYPE", True)
 MAIN_COMMAND: str = getattr(_info, "MAIN_COMMAND", "")
 INPUT_KIND: str = getattr(_info, "INPUT_KIND", "folder")  # "folder" or "file"
+AUTO_RUN: bool = getattr(_info, "AUTO_RUN", False)  # run as soon as every input is chosen (quick checks only)

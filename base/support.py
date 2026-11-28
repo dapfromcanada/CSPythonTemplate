@@ -36,7 +36,9 @@ def error_details(message: str, details: str = "", command: str = "") -> str:
 
 def make_help_package(dest_folder: str | Path) -> Path:
     """Zip the recent logs and the settings into dest_folder and return the zip path."""
-    from base import rules
+    import yaml
+
+    from base import rules, storage
     from base.logs import log_path
 
     dest = Path(dest_folder)
@@ -47,6 +49,8 @@ def make_help_package(dest_folder: str | Path) -> Path:
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for path in logs[:MAX_LOG_FILES]:
             zf.write(path, f"logs/{path.name}")
-        zf.writestr("settings.yaml", rules.settings_yaml())
+        zf.writestr("settings.yaml", yaml.safe_dump(storage.load_settings(), sort_keys=True))
+        if rules.BUILTIN_FILE.exists():
+            zf.write(rules.BUILTIN_FILE, "rules.yaml")
         zf.writestr("about.txt", error_details("(no error: help package)"))
     return zip_path

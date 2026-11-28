@@ -19,13 +19,13 @@ If `app/app_info.py` still says `NAME = "CSPythonTemplate"`, this is a new app:
 1. Run `launch.bat` for them. It keeps everything inside this folder (`.uv`, `.python`, `.venv`).
    Never ask them to type commands.
 2. Ask for the app's name (one question), e.g. "Drive Check". Pick the no-spaces NAME
-   (DriveCheck) and 2–3 icon letters yourself.
-3. Run `.venv\Scripts\python -m base.new_app --name DriveCheck --title "Drive Check" --initials DC --description "<one line>"`.
-   In one step it: makes the Git link to the template **fetch-only** (base updates yes, pushes
-   to the template never), refuses a name another app on this computer already uses (they
-   would share settings and rules), removes the example commands, samples and rules, renames
-   the app everywhere and makes its icon. If it prints NOT DONE, tell them why in one line and
-   ask for another name. The app gets its own private repo later (see "Save my work").
+   (DriveCheck) yourself.
+3. Run `.venv\Scripts\python -m base.new_app --name DriveCheck --title "Drive Check" --description "<one line>"`.
+   In one step it: removes the Git link to the template (so the app can never be pushed into
+   it), refuses a name another app on this computer already uses (they would share settings
+   and logs), removes the example commands, samples and rules, and renames the app everywhere.
+   If it prints NOT DONE, tell them why in one line and ask for another name.
+   The app gets its own private repo later (see "Save my work").
 4. Ask which team they are in (CS or other). Keep that pack in `resources/`.
    Once the app opens, ask: "Want a shortcut on your desktop?" If yes, run
    `powershell -NoProfile -ExecutionPolicy Bypass -File base\tools\make_shortcut.ps1 -Name "<DISPLAY_NAME>"`
@@ -86,10 +86,10 @@ If `app/app_info.py` still says `NAME = "CSPythonTemplate"`, this is a new app:
 
 Adding a test usually means adding files, not code: put the input files in
 `samples/<command>/<example>/` plus `expected.json` (see `base/selftest.py`). The same
-examples are checked by the tests AND by the packaged app (`<App>.exe selftest`).
+examples can be run any time with `.venv\Scripts\python -m base selftest`.
 
 The tests also guard the structure (`tests/test_architecture.py`): logic never imports Qt,
-widgets follow the GUI standard, one version number, a CHANGELOG entry, ruff style.
+widgets follow the GUI standard, ruff style. These keep the beta easy to read and to harden.
 
 ## Safety rules
 
@@ -125,12 +125,15 @@ widgets follow the GUI standard, one version number, a CHANGELOG entry, ruff sty
   about 300 lines or as soon as it has rules (a test warns at 400 lines).
 - `app/rules.yaml` — the BUILT-IN rules (thresholds, red / yellow choices). The domain expert
   sets them; they are in Git, reviewed at release and checked by the samples. Read them with
-  `base.rules.get("<section>")`. Users can Export / Import settings and Reset to built-in;
-  every answer and report says which rules were used.
-- `app/icon.ico` — the app's icon (window, taskbar, shortcut, exe). Make it with
-  `.venv\Scripts\python -m base.gui.make_icon --text <initials> --colour "<#hex>"`.
-- `base/files.py` — safe readers (text, JSON, YAML, XML, CSV, INI) and `Checkpoint` (SQLite)
-  so long runs resume after a crash. Use these instead of reading files directly.
+  `base.rules.get("<section>")`. Every answer and report says which rules were used.
+- `app/icon.ico` — the app's icon. Only if the user asks for one ("Make an icon" below).
+- `base/files.py` — safe readers (text, JSON, YAML, XML, CSV, INI). Use these instead of
+  reading files directly.
+- `base.files.Checkpoint` (SQLite) — **use it only for long runs**: a loop over thousands of
+  items, or anything that takes more than a few minutes (e.g. checking 80,000 images). It
+  records each finished item in `progress.sqlite` in the output folder, so after a crash or a
+  Cancel the next run carries on instead of starting over. Tell the user in one line that the
+  run can resume. Don't use it for quick checks, and never as a store of results.
 - `app/panels/main_panel.py` — the middle of the window. Must have `show_answer(answer)`;
   optional `set_input(path)` and `refresh()` (redraw after a light / dark switch).
   Two ready-made panels: `FilesView` (Explorer-style, for folder checks; the default) and
@@ -155,10 +158,10 @@ is allowed but gets reviewed at release. Reserved: version, update, doctor, comm
 mcp, help, selftest, export-report, export-help, check-help. Options use dashes
 (`--input-folder`); input options use `kind="folder"` or `kind="file"`.
 
-**Exit codes** (CLI and packaged exe): 0 pass, 1 warn, 2 fail, 3 could not run.
+**Exit codes** (command line): 0 pass, 1 warn, 2 fail, 3 could not run.
 
-**Versions:** bump `VERSION` in `app/app_info.py` and the same number in `pyproject.toml`,
-and add a `CHANGELOG.md` entry, for every change a user can see.
+**Versions:** `VERSION` in `app/app_info.py` shows in the window title. Change it when the user
+wants to; Git keeps the history, so there is no changelog to keep.
 
 **Hardware SDKs** that are not on PyPI: put the wheel in `vendor/wheels/` and list the package
 in `pyproject.toml` (uv finds it there). Wheels are not committed; note them in SPEC.md.
@@ -183,14 +186,12 @@ Run a command yourself to check it: `.venv\Scripts\python -m base <command> --<o
   `"ok": false` plus `"summary_contains"` in `expected.json` (see `base/selftest.py`).
 - **"Make a report"** → run the check, then `export-report`; tell them where the zip was saved
   (summary.html, problems.xlsx for Excel, problems.csv for programs, info.json).
-- **"Make an icon"** → ask which letters and colour (one question at a time), run make_icon,
-  show them `app/icon.png`.
+- **"Make an icon"** → ask which letters and colour (one question at a time), then run
+  `.venv\Scripts\python -m base.gui.make_icon --text <letters> --colour "<#hex>"`, show them `app/icon.png`.
 - **"That's wrong"** → ask what the right answer is, add it as a test, then fix the code.
 - **"Save my work"** → commit with a plain message and push to GitHub (never real customer files).
-  First check `git remote -v`. "origin" must be the app's own repo; "template" is fetch-only.
-  If "origin" points at the template (`CSPythonTemplate`), stop: never push there. Run
-  `git remote rename origin template` and
-  `git remote set-url --push template NO_PUSH_this_is_the_template` first. If there is no "origin" yet, ask for the link of the app's own
+  First check `git remote -v`. If "origin" points at the template (`CSPythonTemplate`), stop:
+  never push there; run `git remote remove origin` first. If there is no "origin" yet, ask for the link of the app's own
   private repo (their team lead makes it, named like the app), then `git remote add origin <link>`.
   If the push is refused with 403, their GitHub account has no access yet: say so in one line,
   their team lead must add them. Never ask for, store or email a password or key.
@@ -198,17 +199,10 @@ Run a command yourself to check it: `.venv\Scripts\python -m base <command> --<o
   all tests pass, no open questions are left unanswered (or list them), then commit, push, and
   tell them to open a ticket asking for review.
 - **"Check the release list"** (programmer) → go through `RELEASE.md` box by box and report.
-- **"Build it"** (programmer) → run `build.bat` with `NOPAUSE=1` set; report the selftest
-  result and the zip file name. It runs the tests, builds the exe, and checks the packaged exe.
 - **"launch.bat failed"** → run the same steps as launch.bat yourself (`.uv\uv.exe sync` with the two
   UV_ settings above), read the error, fix it, explain in one line. If PySide6 fails with
   "DLL load failed", the packages are half-replaced (e.g. after changing the Qt package):
   run `.uv\uv.exe sync --reinstall` (no deleting needed).
-- **"Update to the latest base"** → run `.venv\Scripts\python -m base update` and tell them in
-  one line what would change. If they agree, run `update --apply`, add any packages it lists to
-  `pyproject.toml`, run `launch.bat`, run all tests, report, then "Save my work".
-  Only base-owned files are replaced (list in `base/updater.py`); app files are never touched.
-  Apps made before base 1.3.0 have no "template" link and no updater yet. Once, run:
-  `git remote add template https://github.com/dapfromcanada/CSPythonTemplate.git`,
-  `git remote set-url --push template NO_PUSH_this_is_the_template`, `git fetch template`,
-  `git checkout template/main -- base/updater.py`, then `.venv\Scripts\python -m base.updater --apply`.
+- **"Update to the latest base"** → the base is fixed when the app is cloned, and a beta doesn't
+  need updates. Say so in one line. Base improvements reach the app when the programmer
+  hardens it. If a base bug blocks them, they open a ticket.

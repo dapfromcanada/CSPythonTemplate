@@ -1,11 +1,7 @@
 """Guards the template's structure, so every app stays built the same way."""
 
 import ast
-import re
-import tomllib
 from pathlib import Path
-
-from base import appinfo
 
 ROOT = Path(__file__).resolve().parents[1]
 HEADLESS = [p for p in (ROOT / "base").rglob("*.py") if "gui" not in p.relative_to(ROOT / "base").parts]
@@ -61,17 +57,6 @@ def test_widgets_follow_gui_coding_standards():
             if calls != SETUP_HELPERS:
                 problems.append(f"{path.name}:{cls.name}: __init__ calls {calls}, expected {SETUP_HELPERS}")
     assert not problems, "\n".join(problems)
-
-
-def test_one_version_number():
-    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    assert pyproject["project"]["version"] == appinfo.VERSION, "pyproject.toml and app/app_info.py VERSION differ"
-
-
-def test_changelog_mentions_current_version():
-    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert re.search(rf"^## {re.escape(appinfo.VERSION)}\b", changelog, re.M), \
-        f"CHANGELOG.md has no '## {appinfo.VERSION}' entry"
 
 
 def test_code_style_ruff():

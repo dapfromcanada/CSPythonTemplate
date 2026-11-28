@@ -25,8 +25,7 @@ def copy(tmp_path):
 
 
 def _run(copy, name="DriveCheck"):
-    return new_app.main(["--name", name, "--title", "Drive Check", "--initials", "DC",
-                         "--root", str(copy), "--no-icon"])
+    return new_app.main(["--name", name, "--title", "Drive Check", "--root", str(copy)])
 
 
 def test_new_app_cleans_out_examples_and_renames(copy):
@@ -59,13 +58,12 @@ def test_bad_names_are_refused(bad):
 
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
-def test_template_link_becomes_fetch_only(tmp_path):
+def test_template_link_is_cut(tmp_path):
     tpl = tmp_path / "CSPythonTemplate"
     tpl.mkdir()
     subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tpl, check=True)
     app = tmp_path / "app"
     subprocess.run(["git", "clone", "-q", str(tpl), str(app)], check=True, capture_output=True)
-    new_app.make_template_fetch_only(app)
+    new_app.cut_template_link(app)
     remotes = subprocess.run(["git", "remote", "-v"], cwd=app, capture_output=True, text=True).stdout
-    assert "origin" not in remotes
-    assert f"template\t{new_app.NO_PUSH_URL} (push)" in remotes
+    assert remotes.strip() == "", "the new app must have no link to the template"

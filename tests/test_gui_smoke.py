@@ -152,11 +152,10 @@ def test_error_dialog_copies_everything(qapp):
     dialog.close()
 
 
-def test_settings_menu_has_export_import_reset(qapp):
+def test_settings_menu_has_appearance_and_settings(qapp):
     window = MainWindow()
-    names = [a.text() for a in window.settings_menu.actions()]
-    for wanted in ("Export settings...", "Import settings...", "Reset rules to built-in"):
-        assert wanted in names
+    names = [a.text() for a in window.settings_menu.actions() if a.text()]
+    assert names == ["Appearance", "Settings..."]
     window.close()
 
 

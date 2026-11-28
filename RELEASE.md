@@ -29,16 +29,12 @@ Claude can check most of it: say **"check the release list"**. Every box must be
 ## 4. Ready for users
 - [ ] `PROTOTYPE = False` in `app/app_info.py` (detailed logging then defaults to off).
 - [ ] `app/rules.yaml` reviewed: every value agreed and explained in SPEC.md section 6.
-- [ ] The app has its own icon (`app/icon.ico`), not the template's.
-- [ ] Version bumped in `app/app_info.py` **and** `pyproject.toml` (a test checks they match).
-- [ ] `CHANGELOG.md` entry for this version, in plain words.
 - [ ] User help written: `resources/help/index.html` (plain HTML, screenshots of the real
       window, sections with ids so F1 can jump to them).
 - [ ] Speed is fine on a real full-size data set. If not, note it as a Rust candidate.
 
 ## 5. Build and hand out
-- [ ] `build.bat` finishes with "Done", including the packaged app's selftest.
-- [ ] Commit, push, and tag the release in Git: `v<version>`.
-- [ ] Put `dist\<App>_<version>.zip` where the launcher / customers get releases.
+- [ ] Build the release with the programmer's own release tools (the beta has none on purpose).
+- [ ] Tag the release in Git: `v<version>`.
 - [ ] Tell the domain expert it is released, and that the Python app on GitHub stays
       the living spec for future changes.

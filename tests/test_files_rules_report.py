@@ -1,4 +1,4 @@
-"""Safe readers, rules files, settings import/export, Excel reports, logging and progress."""
+"""Safe readers, the rules file, Excel reports, logging and progress."""
 
 import json
 import logging
@@ -55,56 +55,22 @@ def test_checkpoint_resumes(tmp_path):
         assert cp.count() == 2 and cp.results()["img2"] == "fail"
 
 
-# ---------------------------------------------------------------- rules and settings
+# ---------------------------------------------------------------- rules
 
-def test_answers_say_which_rules_were_used(demo_folder):
+def test_answers_say_which_rules_were_used(demo_folder, demo_rules):
     answer = run("check-demo", input_folder=str(demo_folder))
-    assert answer["rules"].startswith("built-in (")
+    assert answer["rules"] == f"app/rules.yaml ({rules.fingerprint(rules.builtin())})"
 
 
-def test_export_then_import_roundtrip(tmp_path, demo_rules):
-    path = rules.export_settings(tmp_path / "settings.yaml")
-    plan = rules.plan_import(path)
-    assert plan.changes == [] and plan.loosened == []
+def test_broken_rules_file_is_a_plain_error(demo_rules):
+    demo_rules.write_text("check-demo: [unclosed\n", encoding="utf-8")
+    with pytest.raises(rules.RulesError, match="not valid YAML"):
+        rules.get("check-demo")
 
 
-def test_import_warns_when_a_check_gets_less_strict(tmp_path, demo_rules):
-    import yaml
-
-    data = yaml.safe_load(rules.settings_yaml())
-    data["rules"]["check-demo"]["empty_file"] = "warn"  # fail -> warn: less strict
-    data["rules"]["check-demo"]["large_file_mb"] = 900
-    path = tmp_path / "van42.yaml"
-    path.write_text(yaml.safe_dump(data))
-    plan = rules.plan_import(path)
-    assert {c.path for c in plan.changes} == {"check-demo.empty_file", "check-demo.large_file_mb"}
-    assert [c.path for c in plan.loosened] == ["check-demo.empty_file"]
-    rules.apply_import(plan)
-    assert rules.describe().startswith("imported from van42.yaml")
-    rules.reset_to_builtin()
-    assert rules.describe().startswith("built-in")
-
-
-@pytest.mark.parametrize("bad", [
-    {"check-demo": {"empty_file": "fail"}},  # missing settings
-    {"version": 1, "check-demo": {"empty_file": "maybe", "large_file_mb": 500,
-                                  "ignore_names": []}},  # unknown status
-    {"version": 1, "surprise": 1, "check-demo": {}},  # unknown setting
-])
-def test_broken_rules_are_refused(tmp_path, bad, demo_rules):
-    import yaml
-
-    path = tmp_path / "bad.yaml"
-    path.write_text(yaml.safe_dump({"app": rules.appinfo.NAME, "rules": bad}))
-    with pytest.raises(rules.RulesError):
-        rules.plan_import(path)
-
-
-def test_settings_for_another_app_are_refused(tmp_path):
-    path = tmp_path / "other.yaml"
-    path.write_text("app: SomethingElse\nrules: {}\n")
-    with pytest.raises(rules.RulesError, match="SomethingElse"):
-        rules.plan_import(path)
+def test_missing_rules_section_is_a_plain_error(demo_rules):
+    with pytest.raises(rules.RulesError, match="no 'nothing-here' section"):
+        rules.get("nothing-here")
 
 
 # ---------------------------------------------------------------- Excel report
@@ -171,13 +137,4 @@ def test_info_json_names_the_rules(tmp_path, demo_folder):
     run("export-report", output_folder=str(out))
     with zipfile.ZipFile(next(out.glob("*.zip"))) as zf:
         info = json.loads(zf.read("info.json"))
-    assert info["rules"].startswith("built-in")
-
-
-def test_loosening_inside_a_list_of_named_rules_is_caught():
-    old = {"s": {"rules": [{"name": "enabled", "match": "*/Enabled", "severity": "red"},
-                           {"name": "units", "match": "*Units", "severity": "red"}]}}
-    new = {"s": {"rules": [{"name": "enabled", "match": "*/Enabled", "severity": "ignore"}]}}
-    changes = {c.path: c for c in rules.differences(old, new)}
-    assert changes["s.rules.enabled.severity"].loosens
-    assert changes["s.rules.units"].loosens  # removed rule = that check no longer happens
+    assert info["rules"].startswith("app/rules.yaml (")

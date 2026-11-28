@@ -1,7 +1,5 @@
 [project]
 name = "cspythontemplate"
-# The ONE version number is in app/app_info.py. Keep this the same (a test checks)
-# and add a CHANGELOG.md entry for every change a user can see.
 version = "0.1.0"
 description = "CS Python Template (company app base)"
 # Each app can pin its own Python (e.g. "==3.12.*" when a hardware SDK needs it).
@@ -21,7 +19,6 @@ dependencies = [
 dev = [
     "pytest>=8",
     "ruff>=0.6",
-    "pyinstaller>=6.10",  # only used by build.bat for the release build
 ]
 
 [tool.uv]

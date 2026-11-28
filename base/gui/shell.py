@@ -1,7 +1,7 @@
 """The base shell: the same window frame for every app.
 
   menu bar      File (open, recent, export report, exit)
-                Settings (appearance, settings window, export / import settings, reset rules)
+                Settings (appearance, settings window)
                 Help (help F1 in its own window, about, get help)
   input rows    one per folder / file option of the main command (Browse, drag-and-drop)
   Run / Export  the two main buttons
@@ -125,9 +125,6 @@ class MainWindow(QMainWindow):
         self.appearance_actions = {key: QAction(words, self, checkable=True)
                                    for key, words in appearance.MODES.items()}
         self.settings_action = QAction("Settings...", self)
-        self.export_settings_action = QAction("Export settings...", self)
-        self.import_settings_action = QAction("Import settings...", self)
-        self.reset_rules_action = QAction("Reset rules to built-in", self)
         self.help_menu = self.menuBar().addMenu("&Help")
         self.help_action = QAction("Help", self)
         self.about_action = QAction("About", self)
@@ -164,10 +161,6 @@ class MainWindow(QMainWindow):
             self.appearance_menu.addAction(action)
         self.settings_menu.addSeparator()
         self.settings_menu.addAction(self.settings_action)
-        self.settings_menu.addSeparator()
-        self.settings_menu.addAction(self.export_settings_action)
-        self.settings_menu.addAction(self.import_settings_action)
-        self.settings_menu.addAction(self.reset_rules_action)
         self.help_menu.addAction(self.help_action)
         self.help_menu.addAction(self.about_action)
         self.help_menu.addAction(self.get_help_action)
@@ -201,9 +194,6 @@ class MainWindow(QMainWindow):
         for key, action in self.appearance_actions.items():
             action.triggered.connect(lambda _=False, k=key: self._on_appearance_action_triggered(k))
         self.settings_action.triggered.connect(self._on_settings_action_triggered)
-        self.export_settings_action.triggered.connect(self._on_export_settings_action_triggered)
-        self.import_settings_action.triggered.connect(self._on_import_settings_action_triggered)
-        self.reset_rules_action.triggered.connect(self._on_reset_rules_action_triggered)
         self.help_action.triggered.connect(lambda: self.open_help())
         self.about_action.triggered.connect(self._on_about_action_triggered)
         self.get_help_action.triggered.connect(self._on_get_help_action_triggered)
@@ -234,7 +224,6 @@ class MainWindow(QMainWindow):
         if APP_ICON.exists():
             self.setWindowIcon(QIcon(str(APP_ICON)))
         self.prototype_label.setVisible(appinfo.PROTOTYPE)
-        self.reset_rules_action.setVisible(rules.BUILTIN_FILE.exists())
         self.setAcceptDrops(True)  # drop one or more files / folders anywhere on the window
         self.tick_timer.setInterval(TICK_MS)
         self._show_running(False)
@@ -502,51 +491,6 @@ class MainWindow(QMainWindow):
 
     def _desktop(self) -> str:
         return QStandardPaths.writableLocation(QStandardPaths.DesktopLocation)
-
-    def _on_export_settings_action_triggered(self) -> None:
-        default = str(Path(self._desktop()) / f"{appinfo.NAME}_settings.yaml")
-        path, _ = QFileDialog.getSaveFileName(self, "Export settings", default, "Settings (*.yaml)")
-        if not path:
-            return
-        try:
-            rules.export_settings(path)
-        except (OSError, rules.RulesError) as exc:
-            show_error(self, "Settings not exported", str(exc))
-            return
-        logs.action("settings exported to %s", path)
-        QMessageBox.information(self, "Settings exported", f"Saved:\n{path}")
-
-    def _on_import_settings_action_triggered(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Import settings", self._desktop(), "Settings (*.yaml)")
-        if not path:
-            return
-        try:
-            plan = rules.plan_import(path)
-        except (OSError, rules.RulesError) as exc:
-            show_error(self, "Settings not imported", str(exc))
-            return
-        lines = [c.describe() for c in plan.changes] or ["No rule changes."]
-        warning = (f"\n\nWARNING: {len(plan.loosened)} check(s) become LESS strict. "
-                   "Problems could pass unnoticed." if plan.loosened else "")
-        answer = QMessageBox.question(
-            self, "Import settings",
-            f"Import {Path(path).name}?\n\nRule changes:\n" + "\n".join(lines[:20]) + warning,
-        )
-        if answer != QMessageBox.Yes:
-            return
-        rules.apply_import(plan)
-        logs.action("settings imported from %s (%d rule changes, %d less strict)",
-                    path, len(plan.changes), len(plan.loosened))
-        appearance.apply()
-        self._after_theme_change()
-        self._update_status()
-
-    def _on_reset_rules_action_triggered(self) -> None:
-        answer = QMessageBox.question(self, "Reset rules", "Go back to the rules that came with the app?")
-        if answer == QMessageBox.Yes:
-            rules.reset_to_builtin()
-            logs.action("rules reset to built-in")
-            self._update_status()
 
     # --- Business Logic: help ---
     def open_help(self, section: str | None = None) -> None:

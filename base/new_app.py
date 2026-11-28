@@ -1,14 +1,15 @@
 """Turn a fresh copy of the template into a new, empty app in one step.
 
-    .venv\\Scripts\\python -m base.new_app --name DriveCheck --title "Drive Check" --initials DC
+    .venv\\Scripts\\python -m base.new_app --name DriveCheck --title "Drive Check"
 
 What it does, in order (CLAUDE.md "First run" calls this):
-  1. Git: the clone's link to the template becomes fetch-only "template", so the app can
-     get base updates but can never push to the template.
+  1. Git: removes the clone's link to the template, so the app can never be pushed into the
+     template by mistake. The app gets its own repo later ("Save my work" in CLAUDE.md).
   2. Name check: refuses a name another app already uses on this computer (its AppData
      folder exists), because two apps with one name share settings, rules and logs.
   3. Clean start: removes the example commands, their core files, samples and rules.
-  4. Renames the app (app_info.py, pyproject.toml, SPEC.md, README.md title) and makes its icon.
+  4. Renames the app (app_info.py, pyproject.toml, SPEC.md, README.md title).
+     No icon: the user can ask for one ("Make an icon" in CLAUDE.md) if they want it.
 
 It refuses to run twice: once NAME is no longer "CSPythonTemplate" this is an app, not the template.
 Afterwards there are no commands and no samples, so the tests say "add your first example".
@@ -26,7 +27,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE_NAME = "CSPythonTemplate"
-NO_PUSH_URL = "NO_PUSH_this_is_the_template"
 
 # The worked examples that ship with the template. Listed by name so nothing else is touched.
 EXAMPLE_FILES = [
@@ -80,20 +80,17 @@ def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
 
 
-def make_template_fetch_only(root: Path) -> str:
-    """origin (the template) -> fetch-only "template". Returns what happened, in plain words."""
+def cut_template_link(root: Path) -> str:
+    """Remove "origin" when it points at the template. Returns what happened, in plain words."""
     if shutil.which("git") is None or not (root / ".git").exists():
         return "No Git here yet; nothing to change."
-    remotes = _git(root, "remote").stdout.split()
-    if "origin" in remotes and "template" not in remotes:
-        url = _git(root, "remote", "get-url", "origin").stdout.strip()
-        if TEMPLATE_NAME.lower() not in url.lower():
-            return f"origin is {url} (not the template); left as it is."
-        _git(root, "remote", "rename", "origin", "template")
-    if "template" in _git(root, "remote").stdout.split():
-        _git(root, "remote", "set-url", "--push", "template", NO_PUSH_URL)
-        return "The template link is now fetch-only (base updates yes, pushes never)."
-    return "No template link found; add it later for base updates (see CLAUDE.md)."
+    if "origin" not in _git(root, "remote").stdout.split():
+        return "No link to the template; nothing to change."
+    url = _git(root, "remote", "get-url", "origin").stdout.strip()
+    if TEMPLATE_NAME.lower() not in url.lower():
+        return f"origin is {url} (not the template); left as it is."
+    _git(root, "remote", "remove", "origin")
+    return "Removed the link to the template (this app can never be pushed into it)."
 
 
 def clean_start(root: Path) -> list[str]:
@@ -134,22 +131,13 @@ def rename(root: Path, name: str, title: str, description: str) -> None:
     _replace(root / "README.md", r"^(# ).*()$", title)
 
 
-def make_icon(root: Path, initials: str) -> str:
-    """Draw the icon with the app's own Python (needs the window toolkit from launch.bat)."""
-    done = subprocess.run([sys.executable, "-m", "base.gui.make_icon", "--text", initials],
-                          cwd=root, capture_output=True, text=True)
-    return "Icon made: app/icon.ico" if done.returncode == 0 else f"Icon not made: {done.stderr.strip()[-200:]}"
-
-
 def main(argv: list[str] | None = None) -> int:
     """Run the steps; print one plain line per step. Exit 0 = done, 3 = refused (nothing changed)."""
     parser = argparse.ArgumentParser(description="Turn this template copy into a new empty app.")
     parser.add_argument("--name", required=True, help="No spaces, e.g. DriveCheck")
     parser.add_argument("--title", required=True, help='Shown in the window, e.g. "Drive Check"')
-    parser.add_argument("--initials", required=True, help="2-3 letters for the icon, e.g. DC")
     parser.add_argument("--description", default="", help="One line: what the app does")
     parser.add_argument("--root", default=str(ROOT), help=argparse.SUPPRESS)
-    parser.add_argument("--no-icon", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     root = Path(args.root)
     try:
@@ -159,13 +147,11 @@ def main(argv: list[str] | None = None) -> int:
     except NewAppProblem as exc:
         print(f"NOT DONE: {exc}")
         return 3
-    print(make_template_fetch_only(root))
+    print(cut_template_link(root))
     removed = clean_start(root)
     print(f"Removed the template examples: {', '.join(removed) or 'none found'}")
     rename(root, args.name, args.title, args.description or f"{args.title}.")
     print(f"Renamed to {args.name} ({args.title}).")
-    if not args.no_icon:
-        print(make_icon(root, args.initials))
     print("Next: add the first command and its first example (tests say so until you do).")
     return 0
 

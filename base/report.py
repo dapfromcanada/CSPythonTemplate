@@ -120,8 +120,20 @@ def _flatten(data: object, prefix: str = "") -> list[tuple[str, object]]:
             rows += _flatten(value, f"{prefix} › {key}" if prefix else str(key))
         return rows
     if isinstance(data, list):
+        if any(isinstance(v, dict) for v in data):  # a list of rules: one row each
+            return [(f"{prefix} › {v.get('name', i)}" if isinstance(v, dict) else f"{prefix} › {i}",
+                     _one_line(v)) for i, v in enumerate(data, start=1)]
         return [(prefix, ", ".join(str(v) for v in data))]
     return [(prefix, "" if data is None else data)]
+
+
+def _one_line(value: object) -> str:
+    """{"match": "**/X", "severity": "red"} -> "match: **/X · severity: red" (name is in the row label)."""
+    if isinstance(value, dict):
+        return " · ".join(f"{k}: {_one_line(v)}" for k, v in value.items() if k != "name")
+    if isinstance(value, list):
+        return ", ".join(_one_line(v) for v in value)
+    return "" if value is None else str(value)
 
 
 def settings_rows(answer: dict) -> list[tuple[str, str, object]]:

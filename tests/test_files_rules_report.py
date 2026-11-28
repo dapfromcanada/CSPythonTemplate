@@ -188,3 +188,14 @@ def test_report_shows_the_settings_from_the_run_not_from_now(demo_rules, demo_fo
     assert "Settings used" in wb.sheetnames
     values = [c.value for row in wb["Settings used"].iter_rows() for c in row]
     assert "check-demo › large_file_mb" in values and "500" in values
+
+
+def test_a_list_of_rules_gives_one_readable_row_each():
+    answer = {"settings": {"rules": {"compare": {"tolerance": 0.5, "rules": [
+        {"name": "timestamps", "match": "**/TimeChanged", "severity": "ignore"},
+        {"match": "**/Units", "severity": "red"},
+    ]}}}}
+    rows = report.settings_rows(answer)
+    assert ("Rule", "compare › tolerance", 0.5) in rows
+    assert ("Rule", "compare › rules › timestamps", "match: **/TimeChanged · severity: ignore") in rows
+    assert ("Rule", "compare › rules › 2", "match: **/Units · severity: red") in rows

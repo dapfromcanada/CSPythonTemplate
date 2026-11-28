@@ -11,6 +11,8 @@ from pathlib import Path
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QWidget
 
+from base.gui.folder_dialog import choose_folder
+
 from base.command import Option
 
 LABEL_WIDTH = 110
@@ -72,7 +74,7 @@ class InputRow(QWidget):
     def _on_browse_button_clicked(self) -> None:
         start = self.path()
         if self.option.kind == "folder":
-            path = QFileDialog.getExistingDirectory(self, f"Choose {self.option.label.lower()}", start)
+            path = choose_folder(self, f"Choose {self.option.label.lower()}", start)
         else:
             path, _ = QFileDialog.getOpenFileName(self, f"Choose {self.option.label.lower()}", start)
         if path:

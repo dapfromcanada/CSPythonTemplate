@@ -28,7 +28,6 @@ from PySide6.QtCore import QByteArray, QObject, QStandardPaths, QThread, QTimer,
 from PySide6.QtGui import QAction, QActionGroup, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
-    QFileDialog,
     QHBoxLayout,
     QLabel,
     QMainWindow,
@@ -43,6 +42,7 @@ from base import BASE_VERSION, appinfo, logs, rules, storage, support
 from base.command import RunContext, all_commands, run
 from base.gui import appearance, styles
 from base.gui.error_dialog import install_crash_handler, show_error
+from base.gui.folder_dialog import choose_folder
 from base.gui.input_row import InputRow
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -456,7 +456,7 @@ class MainWindow(QMainWindow):
         logs.action("Export report clicked")
         answer = run("export-report")
         if not answer["ok"] and "next to the data" in answer["summary"]:
-            folder = QFileDialog.getExistingDirectory(self, answer["summary"] + "\n\nChoose where to save")
+            folder = choose_folder(self, "Can't save next to the data - choose where to save the report")
             if not folder:
                 return
             answer = run("export-report", output_folder=folder)

@@ -237,3 +237,16 @@ def test_results_view_gives_long_items_room(qapp):
     view.show_answer({"results": [{"status": "pass", "item": long_item, "message": "4 → 5"}]})
     assert view.table.columnWidth(1) > 250, "the Item column cuts off long names"
     view.close()
+
+
+def test_folder_picker_shows_the_files_inside(qapp):
+    """The Windows folder box hides files; ours lists them so you can see it's the right folder."""
+    from PySide6.QtWidgets import QFileDialog
+
+    from base.gui.folder_dialog import make_folder_dialog
+
+    dialog = make_folder_dialog(None, "Choose")
+    assert dialog.fileMode() == QFileDialog.FileMode.Directory
+    assert dialog.testOption(QFileDialog.Option.DontUseNativeDialog)
+    assert not dialog.testOption(QFileDialog.Option.ShowDirsOnly)
+    dialog.close()

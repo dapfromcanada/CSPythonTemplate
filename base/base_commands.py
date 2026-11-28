@@ -144,3 +144,31 @@ def selftest(samples_folder: str | None = None, output_file: str | None = None) 
         Path(output_file).write_text("\n".join(lines) + "\n", encoding="utf-8")
     return answer
 
+
+
+@command(
+    "show-system",
+    "Read-only scan of this computer: hardware, Windows, known SDKs and devices.",
+    options=[Option("manuals-folder", "Manuals folder (its known_software.yaml is used)",
+                    kind="folder", required=False)],
+    base=True,
+)
+def show_system(manuals_folder: str | None = None) -> dict:
+    """Scan this computer and write _local/system.md for Claude; nothing is changed."""
+    from base import system_scan
+
+    manuals = manuals_folder or storage.get_setting("manuals_folder")
+    if manuals_folder:
+        storage.set_setting("manuals_folder", str(Path(manuals_folder)))  # remembered for next time
+    known = system_scan.load_known(manuals)
+    facts = system_scan.collect()
+    found = system_scan.match(known, facts)
+    out = Path(__file__).resolve().parents[1] / "_local" / "system.md"  # _local/ is never in Git
+    out.parent.mkdir(exist_ok=True)
+    out.write_text(system_scan.render(facts, found, known), encoding="utf-8")
+    rows = [{"status": "pass", "item": f.name, "message": f"{f.where}: {f.detail}"} for f in found]
+    messages = [{"level": "info", "text": f"Full report: {out}"}]
+    if not manuals:
+        messages.append({"level": "info", "text": "No manuals folder given, so only the built-in list was used."})
+    return make_answer("pass", f"Scanned {facts.get('computer', 'this computer')}: "
+                       f"{len(found)} known item(s) found.", rows, messages)

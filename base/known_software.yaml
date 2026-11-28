@@ -1,0 +1,10 @@
+# Built-in list for the system scan (base.system_scan). Only general things live here.
+# The real, growing list lives next to the manuals: <manuals folder>/known_software.yaml.
+# look_for: words matched (any case) against installed programs, services and devices.
+software:
+  - name: NVIDIA graphics driver
+    look_for: [NVIDIA Graphics Driver]
+  - name: NVIDIA CUDA toolkit
+    look_for: [CUDA Toolkit, CUDA Runtime]
+  - name: Microsoft SQL Server
+    look_for: [Microsoft SQL Server, MSSQLSERVER]

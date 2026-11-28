@@ -77,6 +77,13 @@ model and version. Don't guess from memory.
 
 - **Ask, one question at a time:** "Do you have manuals or notes for <device>? For example a
   manuals folder." Then: "Which model or firmware version is on the vehicle?"
+- **Scan the computer** once they've told you about the devices (and again on the machine the
+  app will really run on, e.g. the vehicle PC): `.venv\Scripts\python -m base show-system
+  --manuals-folder <their manuals folder>`. It only reads. It writes `_local\system.md` (never in
+  Git): Windows, CPU, GPU and CUDA, drives, and which known SDKs, vendor tools and devices are
+  installed, with the manual for each. Read it before writing code that touches a device.
+  The known list lives in `<manuals folder>\known_software.yaml`; when the user mentions an
+  SDK or tool that isn't on it, offer to add a line there.
 - **If they point you at a folder:** read only. Prefer the AI copies (`.md`, often in a `rag`
   folder) over PDFs. Read the table of contents first, then only the part you need; never a
   whole big manual at once. Never copy manuals into the app folder or Git.
@@ -175,7 +182,7 @@ widgets follow the GUI standard, ruff style. These keep the beta easy to read an
 **Command names:** verb first, lowercase, dashes (`check-calibration`). Core verbs:
 check, compare, list, show, export, convert, calculate. Use a core verb if one fits; a new verb
 is allowed but gets reviewed at release. Reserved: version, update, doctor, commands, config,
-mcp, help, selftest, export-report, export-help, check-help. Options use dashes
+mcp, help, selftest, show-system, export-report, export-help, check-help. Options use dashes
 (`--input-folder`); input options use `kind="folder"` or `kind="file"`.
 
 **Exit codes** (command line): 0 pass, 1 warn, 2 fail, 3 could not run.

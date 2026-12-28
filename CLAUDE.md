@@ -31,7 +31,14 @@ If `app/app_info.py` still says `NAME = "CSPythonTemplate"`, this is a new app:
    Once the app opens, ask: "Want a shortcut on your desktop?" If yes, run
    `powershell -NoProfile -ExecutionPolicy Bypass -File base\tools\make_shortcut.ps1 -Name "<DISPLAY_NAME>"`
    (add `-StartMenu` if they want that too). Tell them: if this folder moves, ask me to fix the shortcut.
-5. Start the interview to fill in `SPEC.md`: the problem in their words, inputs, outputs, rules.
+5. Fill in `SPEC.md` section 0 (Why we are building it) before anything else. Ask, one at a
+   time: what the need is, what the business case is (what it saves, what it avoids, what risk
+   it removes), and which manager approved it and when. The domain expert is the person you are
+   talking to: ask their name. If there is no approved need yet, say in one line that a manager
+   should agree the need and business case first, and ask if they want to carry on anyway as a
+   try-out (write "Try-out, not approved" in section 0).
+6. Start the interview to fill in the rest of `SPEC.md`: the problem in their words, inputs,
+   outputs, rules.
 
 ## How to talk to the user
 
@@ -68,6 +75,10 @@ If `app/app_info.py` still says `NAME = "CSPythonTemplate"`, this is a new app:
 - Questions live in SPEC.md **Open questions**. Cross them off when answered and record the
   answer where it belongs.
 - If code and spec disagree, say so and ask which is right. Don't guess.
+- **Keep the time log.** When they finish for the day, say "save my work", or stop for a
+  while, ask one question: "Roughly how many hours did you spend on the app today?" Add a row
+  to SPEC.md section 11 (date, their name, hours, one line on what was done). Don't ask twice
+  on the same day; add to that day's row instead. Never guess the hours.
 
 ## Reference material (manuals and notes)
 
@@ -228,9 +239,14 @@ Run a command yourself to check it: `.venv\Scripts\python -m base <command> --<o
   private repo (their team lead makes it, named like the app), then `git remote add origin <link>`.
   If the push is refused with 403, their GitHub account has no access yet: say so in one line,
   their team lead must add them. Never ask for, store or email a password or key.
-- **"Get this ready for release"** → check SPEC.md Rules and Examples are filled in and agreed,
+- **"Get this ready for release"** → check SPEC.md section 0 (need, business case, approving
+  manager) is filled in, Rules and Examples are filled in and agreed, the Time log has rows,
   all tests pass, no open questions are left unanswered (or list them), then commit, push, and
-  tell them to open a ticket asking for review.
+  tell them to open a ticket asking for review. Tell them the release also needs their
+  sign-off: they will try the released app on their own files before it goes out.
+- **"I sign it off"** (domain expert, on a release) → ask them to confirm they ran the release
+  on their own real files and it does the job, then add a dated line to SPEC.md Decisions:
+  "Release v<version> signed off by <name>".
 - **"Check the release list"** (programmer) → go through `RELEASE.md` box by box and report.
 - **"launch.bat failed"** → run the same steps as launch.bat yourself (`.uv\uv.exe sync` with the two
   UV_ settings above), read the error, fix it, explain in one line. If PySide6 fails with

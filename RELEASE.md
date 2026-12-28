@@ -4,6 +4,8 @@ The programmer works through this before an app goes to other people or customer
 Claude can check most of it: say **"check the release list"**. Every box must be ticked.
 
 ## 1. The spec is complete
+- [ ] `SPEC.md` Why we are building it (section 0): the need, business case, approving
+      manager and domain expert are filled in.
 - [ ] `SPEC.md` Rules (section 6): every fail / warn situation and why.
 - [ ] `SPEC.md` Examples (section 7): each one is a folder in `samples/`, agreed by the domain expert.
 - [ ] `SPEC.md` Open questions: none left, or each one has an answer.
@@ -33,7 +35,12 @@ Claude can check most of it: say **"check the release list"**. Every box must be
       window, sections with ids so F1 can jump to them).
 - [ ] Speed is fine on a real full-size data set. If not, note it as a Rust candidate.
 
-## 5. Build and hand out
+## 5. Domain expert sign-off
+- [ ] The domain expert ran the release on their own real files and agrees it does the job.
+      Their name and the date are in `SPEC.md` Decisions. No sign-off, no release.
+- [ ] `SPEC.md` Time log (section 11) has the programmer's hours added.
+
+## 6. Build and hand out
 - [ ] Build the release with the programmer's own release tools (the beta has none on purpose).
 - [ ] Tag the release in Git: `v<version>`.
 - [ ] Tell the domain expert it is released, and that the Python app on GitHub stays

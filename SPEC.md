@@ -6,6 +6,17 @@
 
 Base version: 1.5.0 · App version: 0.1.0 · Team: CS
 
+## 0. Why we are building it
+_Filled in first, before the interview. The manager decides the app is worth building and
+assigns the domain expert who builds it._
+
+| | |
+| --- | --- |
+| The need | |
+| Business case (what it saves, what it avoids, what risk it removes) | |
+| Approved by (manager) and date | |
+| Domain expert who builds it | |
+
 ## 1. The problem
 _In the domain expert's own words: what goes wrong today without this tool?_
 
@@ -51,3 +62,11 @@ _Dated list of choices made and why._
 _Claude writes questions here, asks them one at a time, and crosses them off when answered._
 
 - [ ] 
+
+## 11. Time log
+_Hours spent on the app, from day one. The domain expert's estimate at the end of each work
+session; the programmer adds their own rows at release. This is how we show what the app cost._
+
+| Date | Who | Hours | What was done |
+| --- | --- | --- | --- |
+| | | | |
